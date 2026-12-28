@@ -64,6 +64,8 @@ téléchargements auto, qui prennent toujours le français.
 
 ![Fiche d'un film avec le casting en bas](img/app/fiche-casting.png)
 
+![Fiche d'une nouveauté sur la télé, avec la version recommandée](screenshots/telechargement.jpg)
+
 ## Page d'un acteur
 
 Portrait, repères biographiques et **filmographie classée du plus récent au plus ancien**. Chaque
@@ -169,3 +171,52 @@ ordre.
 - **État du serveur** : *Réglages > Comptes et services > État du serveur* montre la version du serveur, les lectures en
   cours, le transcodage et les réglages, sans rien y modifier. Le processeur et la mémoire demandent un
   abonnement Plex Pass.
+
+![Recherche sur la télé](screenshots/recherche.jpg)
+
+## Téléchargements en détail
+
+- **Téléchargement auto des sorties.** Depuis la fiche d'un film ou d'une série à venir, tu appuies sur
+  « Téléchargement auto ». Dès que sa date est connue, le titre apparaît dans la rangée « Téléchargements auto à
+  venir » de l'accueil. Quand la version
+  française paraît, Homing lance le téléchargement. Le film quitte alors la liste ; la série, elle, y reste pour
+  la suite.
+- **Téléchargement auto des séries.** Même principe depuis la fiche d'une série. Toutes les six heures, ou quand tu le demandes,
+  Homing cherche les nouveaux épisodes et envoie à Deluge la meilleure version française qu'il trouve : FRENCH,
+  TRUEFRENCH, VFF ou MULTi. Jamais de VFQ, de VOSTFR ni de version seulement sous-titrée. Seuls les épisodes
+  sortis après l'activation sont récupérés, et jamais en double. Si un téléchargement ne reçoit rien
+  pendant 24 heures, Homing essaie une autre version, trois au maximum.
+- **Téléchargements auto à plusieurs.** Les comptes d'un même serveur Plex voient les listes les uns des autres. Un titre
+  déjà pris par quelqu'un n'est pas téléchargé deux fois : son bouton est grisé sur la fiche, « Déjà pris par Marie ».
+  Ta liste peut rester privée ; les autres voient alors « Déjà pris », sans ton nom.
+- **Téléchargements.** Tu peux suivre l'avancement des torrents dans Deluge, les téléchargements en cours d'abord.
+  La même jauge apparaît sur la fiche du titre. Quand un téléchargement se termine, Homing demande à Plex
+  d'analyser ses bibliothèques.
+
+## Réglages
+
+Les réglages sont rangés par rubriques : Accueil, Lecture, Téléchargements (dont tout ce qui touche à
+l'indexeur), Comptes et services (Plex, TMDb, Deluge), Depuis un téléphone (sur la télé) et Application.
+
+Avec plusieurs télés reliées au même compte Plex, les préférences sont communes : rangées de l'accueil, thèmes, météo,
+bandes-annonces, langue, sous-titres, version recommandée. Un changement fait sur l'une suit sur les autres. Pour
+qu'une télé garde les siennes, coupe « Mêmes préférences sur toutes mes télés » dans Application, sur cette télé.
+
+Pas besoin de saisir une clé API à la télécommande. Dans « Depuis un téléphone », Homing affiche un QR code :
+tu le scannes, la page de réglages s'ouvre sur ton téléphone avec le code d'appairage déjà rempli, et tu fais
+le reste au clavier.
+
+La page « État du serveur » permet de jeter un œil à Plex sans y toucher : lectures en cours, transcodage,
+réglages du serveur. Avec Plex Pass, tu as aussi le processeur et la mémoire.
+
+![Réglages](screenshots/reglages.jpg)
+
+## Décors de fête
+
+Les 24 et 25 décembre, le logo met son bonnet, une guirlande s'allume, la neige tombe sur l'accueil et se pose sur les
+vignettes. Le 31
+décembre et le 1er janvier, c'est un feu d'artifice. La Saint-Valentin, Pâques, la Fête de la musique, le 14 juillet
+et Halloween ont aussi le leur, et le logo sa coiffe : elle tombe sur le toit au
+démarrage. L'icône de Homing la porte aussi, sur la télé et le téléphone. Tout arrive et repart selon la date de
+l'appareil ; l'icône attend que Homing ne soit plus affiché pour changer.
+*Réglages > Accueil > Décors de fête* les coupe.

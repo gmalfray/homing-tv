@@ -84,12 +84,14 @@ où il en était si on le quitte.
    qui répond, et demande lequel utiliser s'il y en a plusieurs.
 2. **Téléchargements** : la télé affiche un QR code. Depuis un téléphone sur le même réseau, la page qui s'ouvre sert à
    renseigner :
-   - l'adresse de l'**indexeur** Torznab et sa clé API ;
-   - l'adresse de l'interface web de **Deluge** et son mot de passe ;
+   - l'adresse de l'**indexeur** (par défaut `https://c411.org`) et sa clé API, à générer dans le profil du site, rubrique
+     Intégrations. C411 est le seul pris en charge, et il faut y avoir son propre compte ;
+   - l'adresse de l'interface web de **Deluge** et son mot de passe. Derrière un reverse proxy protégé par mot de passe,
+     l'adresse accepte la forme `https://utilisateur:motdepasse@seedbox.exemple.fr/deluge` ;
    - les **dossiers** de la seedbox où ranger films et séries (ils doivent correspondre aux
      dossiers surveillés par les bibliothèques Plex) ;
    - une **clé API TMDb** (v3), pour les notes, les Nouveautés et les bandes-annonces. Les versions publiées en ont
-     déjà une : à remplir seulement pour utiliser la tienne, ou avec un build maison.
+     déjà une : à remplir seulement pour utiliser la tienne (gratuite, sur `themoviedb.org`, Paramètres > API), ou avec un build maison.
 
    Homing teste l'indexeur et Deluge dès l'enregistrement. Sur téléphone, on saisit directement leurs adresses.
 3. **Langue et qualité** : piste audio, sous-titres, et version préférée des titres à télécharger.
