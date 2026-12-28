@@ -235,6 +235,8 @@ Pour en faire l'écran d'accueil de la box, voir
   nom court, Freebox). Une adresse `http://` sur Internet est refusée : il faut passer en
   `https://`.
 
+Tu as trouvé une faille ? [Signale-la en privé](SECURITY.md).
+
 ## Construire
 
 Il faut le JDK 17 ou plus récent et le SDK Android (plateforme 37.2).
