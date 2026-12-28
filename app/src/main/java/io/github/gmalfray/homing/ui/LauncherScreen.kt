@@ -352,6 +352,9 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
     var tour by remember { mutableStateOf<RailTour?>(null) }
     var nextCardIn by remember { mutableStateOf<Long?>(null) }
     fun stopTour() { tour = null; nextCardIn = null }
+    // Depuis quand la carte affichée l'est.
+    val cardShownAt = remember { longArrayOf(0L) }
+    fun pauseBeforeNext() = RailTour.pauseAfter(SystemClock.elapsedRealtime() - cardShownAt[0])
     // Android signale encore du son plusieurs secondes après celui de l'aperçu lui-même : ce n'est pas de la musique.
     val previewSoundEnd = remember { longArrayOf(0L) }
     // Sans l'accès aux notifications, rien ne distingue les deux : la musique passe avant.
@@ -359,12 +362,14 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
         (!nowPlaying.accessGranted || nowPlaying.info?.isPlaying == true || previewSoundEnd[0] == 0L || SystemClock.elapsedRealtime() - previewSoundEnd[0] > PREVIEW_SOUND_TAIL_MS)
     LaunchedEffect(displayHero?.dedupKey, displayHero?.live?.streamUrl, autoTrailer, trailerRetry) {
         preview = null
+        cardShownAt[0] = SystemClock.elapsedRealtime()
         if (trailerRest) return@LaunchedEffect
         val k = displayHero?.tmdbKind
         val cid = displayHero?.tmdbId
         val live = displayHero?.live
+        val plex = displayHero?.plex?.takeIf { settings.tmdbReady }
         // Appareil d'entrée de gamme : la WebView YouTube en fond coûte trop au GPU, on garde l'image fixe.
-        if (autoTrailer && (live != null || (k != null && cid != null)) && !app.lowEnd) {
+        if (autoTrailer && (live != null || plex != null || (k != null && cid != null)) && !app.lowEnd) {
             // On va chercher la clef TMDb pendant le delai d'apercu, pas apres : quand il est
             // ecoule la clef est deja prete, seule la mise en tampon de la video reste a faire.
             val ahead = async {
@@ -372,6 +377,7 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
                 runCatching {
                     when {
                         live != null -> live.kind?.let { app.tmdb.broadcastTrailer(it, live.title, live.year) }
+                        plex != null -> app.trailer(plex)
                         k != null && cid != null -> app.tmdb.trailer(k, cid)
                         else -> null
                     }
@@ -396,8 +402,8 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
         } else if (tour != null) {
             delay(settings.previewDelayMs.toLong())
         }
-        // Titre sans bande-annonce : on ne s'y arrête que si c'est la télécommande qui y a mené.
-        if (tour != null) nextCardIn = 0L
+        // Titre sans bande-annonce : son image reste quelques secondes, ou pour de bon si la télécommande y a mené.
+        if (tour != null) nextCardIn = pauseBeforeNext()
     }
 
     // Le hero n'est plus focusable : au chargement, on pose le focus sur le contenu (première rangée).
@@ -570,7 +576,7 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
             // Le bouton son disparaît avec la vidéo : s'il avait le focus, on le rend aux rangées.
             if (soundFocused) focusRows()
             preview = null
-            if (settings.previewChain) nextCardIn = RailTour.PAUSE_MS else trailerRest = true
+            if (settings.previewChain) nextCardIn = pauseBeforeNext() else trailerRest = true
         })
         // Jour de fête : derrière la barre et les cartes, qui restent lisibles.
         festive?.let {

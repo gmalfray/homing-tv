@@ -145,6 +145,17 @@ class YoutubeTrailersTest {
     }
 
     @Test
+    fun `une serie sans fiche TMDb connue ne prend pas la bande-annonce du film`() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"results":[]}"""))
+            server.enqueue(search(renderer("FILM", "Bluey, le film | Bande-annonce Officielle")))
+            val base = server.url("/").toString().trimEnd('/')
+            val client = TmdbClient(OkHttpClient(), base, YoutubeTrailers(OkHttpClient(), base)) { AppSettings(tmdbApiKey = "k") }
+            assertNull(client.trailer(MediaKind.TV, "Bluey", 2018, null))
+        }
+    }
+
+    @Test
     fun `aucune VF nulle part ne rend rien`() = runTest {
         MockWebServer().use { server ->
             server.enqueue(search(renderer("EN", "The Cat in the Hat Official Trailer")))
