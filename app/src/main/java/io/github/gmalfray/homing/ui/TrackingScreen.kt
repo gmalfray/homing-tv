@@ -243,6 +243,7 @@ fun TrackingScreen(settings: AppSettings, scaffold: NavScaffoldFn, onOpenLibrary
 
     val list = entries
     val listState = rememberLazyListState()
+    val isPhone = LocalIsPhone.current
     HideClockWhen { listState.canScrollBackward }
     scaffold(Routes.TRACKING, true) {
         when {
@@ -258,14 +259,16 @@ fun TrackingScreen(settings: AppSettings, scaffold: NavScaffoldFn, onOpenLibrary
                 item("header") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.returnsToTop(listState).padding(bottom = 8.dp)) {
                         PillButton(if (checking) "Vérification…" else "Tout vérifier maintenant", { checkAll() }, icon = Icons.Default.Refresh, enabled = !checking)
+                        if (!isPhone) shared?.let { view -> SharingButton(view.hidden) { setHidden(!view.hidden) } }
                         notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (noticeIsError) Palette.Danger else Palette.Good, modifier = Modifier.weight(1f, fill = false)) }
                         if (!settings.indexerReady || !settings.delugeReady) {
                             Text("Indexeur ou Deluge non configuré", style = MaterialTheme.typography.bodyMedium, color = Palette.Danger)
                         }
                     }
                 }
-                shared?.let { view ->
-                    item("sharing") { SharingLine(view.hidden, { setHidden(!view.hidden) }) }
+                // Téléphone : les deux boutons ne tiennent pas côte à côte.
+                if (isPhone) shared?.let { view ->
+                    item("sharing") { Box(Modifier.padding(bottom = 8.dp)) { SharingButton(view.hidden) { setHidden(!view.hidden) } } }
                 }
                 if (list.isEmpty()) item("none") {
                     Text("Tu n'as aucun téléchargement auto.", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted, modifier = Modifier.padding(vertical = 12.dp))
@@ -356,7 +359,7 @@ private fun TrackedRow(
                     Text((if (TrackedShow.isMovieKey(entry.key)) "Film · " else "Série · ") + if (owner == null) "à toi" else "$owner · à toi", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     // Un titre pas encore sorti n'est pas cherché : seule sa date compte.
                     if (entry.lastCheck > 0 || entry.lastMessage.isBlank()) Text(lastCheckLabel(entry, now), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-                    val message = takenBy?.let { "${it.label}, Homing ne le prendra pas deux fois" } ?: entry.lastMessage
+                    val message = takenBy?.label ?: entry.lastMessage
                     if (message.isNotBlank()) {
                         Text(message, style = MaterialTheme.typography.bodyMedium, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                     }
@@ -372,28 +375,10 @@ private fun TrackedRow(
     }
 }
 
-/** Qui voit la liste, et le bouton pour changer d'avis. */
+/** Rend la liste privée, ou la partage avec les autres comptes du serveur Plex. Son libellé dit où on en est. */
 @Composable
-private fun SharingLine(hidden: Boolean, onToggle: () -> Unit) {
-    val button = @Composable {
-        PillButton(if (hidden) "Partager ma liste" else "Rendre ma liste privée", onToggle, icon = if (hidden) Icons.Default.Group else Icons.Default.Lock)
-    }
-    val state = @Composable { modifier: Modifier ->
-        Text(
-            if (hidden) "Ta liste est privée : les autres voient seulement « Déjà pris » sur un titre."
-            else "Ta liste est visible des autres comptes de ton serveur Plex, et d'eux seuls.",
-            style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = modifier,
-        )
-    }
-    if (LocalIsPhone.current) {
-        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { button(); state(Modifier) }
-    } else {
-        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            button()
-            state(Modifier.weight(1f))
-        }
-    }
-}
+private fun SharingButton(hidden: Boolean, onToggle: () -> Unit) =
+    PillButton(if (hidden) "Partager ma liste" else "Rendre ma liste privée", onToggle, icon = if (hidden) Icons.Default.Group else Icons.Default.Lock)
 
 /** Un autre compte du serveur Plex : son nom et son nombre de titres. L'appui déplie sa liste. */
 @Composable
