@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
@@ -101,6 +102,8 @@ internal class PlayerActions(
     val onScrubEnd: () -> Unit = {},
     val onTracks: (() -> Unit)? = null,
     val onNext: (() -> Unit)? = null,
+    /** Marque le générique que personne n'a encore relevé. */
+    val onMarkIntro: (() -> Unit)? = null,
     /** Montre ou cache les infos de lecture. */
     val onFacts: (() -> Unit)? = null,
     /** Choix de l'appareil Google Cast. */
@@ -148,7 +151,12 @@ private fun TvControls(view: PlayerStatus, actions: PlayerActions, playFocus: Fo
                 TvIconButton(Icons.Default.Replay, "Reprendre depuis le début", actions.onRestart)
                 actions.onFacts?.let { TvIconButton(Icons.Default.Info, if (view.factsShown) "Cacher les infos de lecture" else "Infos de lecture", it) }
                 Spacer(Modifier.weight(1f))
-                actions.onTracks?.let { TvPill("Audio et sous-titres", it, icon = Icons.Default.ClosedCaption) }
+                actions.onMarkIntro?.let { TvPill(MARK_INTRO, it, icon = Icons.Default.Flag) }
+                actions.onTracks?.let {
+                    // Trois boutons écrits ne tiennent pas sur la ligne.
+                    if (actions.onMarkIntro != null) TvIconButton(Icons.Default.ClosedCaption, "Audio et sous-titres", it)
+                    else TvPill("Audio et sous-titres", it, icon = Icons.Default.ClosedCaption)
+                }
                 actions.onNext?.let { TvPill("Épisode suivant", it, icon = Icons.Default.SkipNext) }
             }
         }
@@ -188,6 +196,7 @@ private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus:
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (view.scrubMs != null) ScrubPreview(view, 176.dp)
+            else actions.onMarkIntro?.let { TvPill(MARK_INTRO, it, Modifier.align(Alignment.End), icon = Icons.Default.Flag) }
             TimeBar(view, actions, active = true)
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvPill("Début", actions.onRestart, icon = Icons.Default.Replay)
@@ -214,6 +223,8 @@ private fun EndTime(view: PlayerStatus) {
     val end = LocalTime.now().plusSeconds((view.durationMs - view.positionMs).coerceAtLeast(0) / 1000)
     Text("Se termine à ${end.format(END_TIME)}", style = MaterialTheme.typography.labelLarge, color = Palette.Text.copy(alpha = 0.8f), maxLines = 1)
 }
+
+private const val MARK_INTRO = "Marquer le générique"
 
 private val END_TIME = DateTimeFormatter.ofPattern("HH:mm")
 

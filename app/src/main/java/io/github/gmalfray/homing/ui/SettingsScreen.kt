@@ -89,6 +89,7 @@ import io.github.gmalfray.homing.HomeRole
 import io.github.gmalfray.homing.imposedHome
 import io.github.gmalfray.homing.Routes
 import io.github.gmalfray.homing.data.AppSettings
+import io.github.gmalfray.homing.data.playback.IntroDb
 import io.github.gmalfray.homing.data.playback.SubtitleBackground
 import io.github.gmalfray.homing.data.playback.SubtitleColor
 import io.github.gmalfray.homing.data.playback.SubtitleFont
@@ -101,6 +102,7 @@ import io.github.gmalfray.homing.data.indexer.RecommendLanguage
 import io.github.gmalfray.homing.data.indexer.RecommendPrefs
 import io.github.gmalfray.homing.data.indexer.RecommendQuality
 import io.github.gmalfray.homing.data.media.RemoteKeysService
+import io.github.gmalfray.homing.HomingApp
 import io.github.gmalfray.homing.data.RemoteConfigServer
 import io.github.gmalfray.homing.data.remote.RemoteLink
 import io.github.gmalfray.homing.data.tracking.RemoteDownloader
@@ -148,6 +150,7 @@ fun SettingsScreen(settings: AppSettings, scaffold: NavScaffoldFn, onRelinkPlex:
                     LanguagePanel(settings)
                     SubtitleLookPanel(settings)
                     SeekPicturesPanel(settings)
+                    IntroKeyPanel(settings)
                     StillTherePanel(settings)
                     FrameRatePanel(settings)
                     PhoneLinksPanel(settings)
@@ -456,6 +459,8 @@ private fun PhoneSettings(
                 StillThereChoice(settings)
             }
         }
+        GroupHeader(INTRO_KEY_TITLE)
+        IntroKeyGroup(settings) { save -> edit("Clé API de TheIntroDB", settings.introDbKey, secret = true, save) }
         GroupHeader("Commander la télé")
         TvLinksGroup(settings)
 
@@ -837,6 +842,54 @@ private fun SeekPicturesPanel(settings: AppSettings) {
         })
     }
 }
+
+/** Teste la clé de TheIntroDB et dit ce qu'il en est. */
+private suspend fun introKeyCheck(app: HomingApp, key: String): String = runCatching { app.introDb.checkKey(key) }
+    .fold({ "Connexion réussie. En pause au début d'un épisode, le lecteur propose « Marquer le générique »." }, { introRefusal(it) })
+
+/** Télé : clé qui permet d'envoyer les génériques manquants. Elle se saisit depuis un téléphone. */
+@Composable
+private fun IntroKeyPanel(settings: AppSettings) {
+    val app = LocalApp.current
+    val scope = rememberCoroutineScope()
+    var test by remember { mutableStateOf<String?>(null) }
+    val ready = settings.introDbKey.isNotBlank()
+    Panel(
+        INTRO_KEY_TITLE,
+        if (ready) "Clé TheIntroDB enregistrée." else "Quand personne n'a relevé un générique, marque-le toi-même pendant une pause.",
+        extra = if (ready) emptyList() else listOf("Il faut une clé TheIntroDB, gratuite. Elle se saisit dans « Depuis un téléphone »."),
+    ) {
+        if (ready) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PillButton("Tester", { test = "Test en cours"; scope.launch { test = introKeyCheck(app, settings.introDbKey) } })
+            PillButton("Retirer la clé", { test = null; scope.launch { app.settings.update { it.copy(introDbKey = "") } } })
+        }
+        test?.let { TestResult(it) }
+    }
+}
+
+/** Téléphone : la même clé, saisie sur place et testée aussitôt. */
+@Composable
+private fun IntroKeyGroup(settings: AppSettings, onEdit: (save: suspend (String) -> Unit) -> Unit) {
+    val app = LocalApp.current
+    val browser = LocalUriHandler.current
+    var test by remember { mutableStateOf<String?>(null) }
+    SettingsGroup {
+        SettingRow(Icons.Default.Key, "Clé TheIntroDB", if (settings.introDbKey.isBlank()) "Pour les marquer toi-même" else "•".repeat(10)) {
+            onEdit { v ->
+                app.settings.update { it.copy(introDbKey = v.trim()) }
+                test = null
+                if (v.isNotBlank()) { test = "Test en cours…"; test = introKeyCheck(app, v) }
+            }
+        }
+        if (settings.introDbKey.isBlank()) {
+            RowDivider()
+            SettingRow(Icons.Default.Link, "Obtenir une clé", "Gratuit, sur theintrodb.org") { runCatching { browser.openUri(IntroDb.KEY_URL) } }
+        }
+    }
+    test?.let { TestBanner(it) }
+}
+
+private const val INTRO_KEY_TITLE = "Génériques manquants"
 
 /** Pause proposée quand les épisodes s'enchaînent sans que personne ne touche la télécommande. */
 @Composable

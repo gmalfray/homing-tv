@@ -110,6 +110,10 @@ ordre.
 - **Génériques** : quand Plex ne les a pas repérés, Homing les demande à [TheIntroDB](https://theintrodb.org), une base
   remplie par les spectateurs, en lui envoyant le numéro de la série et de l'épisode. Au début, « Passer le générique »
   s'affiche ; quand les épisodes s'enchaînent, il se passe tout seul. Les relevés d'un autre montage sont ignorés.
+- **Génériques manquants** : avec ta propre clé TheIntroDB (gratuite, à saisir dans *Réglages > Lecture* sur le téléphone, ou
+  dans « Depuis un téléphone » pour la télé), une pause dans les cinq premières minutes d'un épisode sans générique connu
+  ajoute « Marquer le générique » aux commandes. Tu places le début, puis la fin, et rien ne part avant ton appui sur
+  « Envoyer ». Le relevé est publié avec ton compte TheIntroDB. Sans clé, rien n'est proposé.
 - **Sous-titres** : police, taille, couleur et fond dans *Réglages > Lecture*. S'ils sont mal synchronisés, leur
   décalage se règle dans le menu « Audio et sous-titres » du lecteur, pour la vidéo en cours. Retardés, ils
   manquent après un saut pendant la durée du décalage.

@@ -99,6 +99,8 @@ import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
 import io.github.gmalfray.homing.data.AppSettings
+import io.github.gmalfray.homing.data.playback.INTRO_FILE_MS
+import io.github.gmalfray.homing.data.playback.INTRO_OFFER_MS
 import io.github.gmalfray.homing.data.playback.MediaTrack
 import io.github.gmalfray.homing.data.playback.PlaybackReserve
 import io.github.gmalfray.homing.data.playback.SEEK_STEP_MS
@@ -118,6 +120,7 @@ import io.github.gmalfray.homing.data.playback.pickText
 import io.github.gmalfray.homing.data.playback.seriesKey
 import io.github.gmalfray.homing.data.plex.PlexClient
 import io.github.gmalfray.homing.data.plex.PlexItem
+import io.github.gmalfray.homing.data.plex.PlexMarker
 import io.github.gmalfray.homing.data.remote.RemoteCommand
 import io.github.gmalfray.homing.data.remote.RemoteStatus
 import io.github.gmalfray.homing.data.remote.RemoteTarget
@@ -404,6 +407,10 @@ private fun Playback(
     // Générique : auto-skip quand l'épisode arrive par enchaînement, sinon bouton « Passer le générique ».
     var autoSkipIntro by remember { mutableStateOf(false) }
     var introSkipped by remember { mutableStateOf(false) }
+
+    // Série d'un épisode dont personne n'a relevé le générique, quand la clé permet de l'envoyer. Et le relevé en cours.
+    var unmarkedShow by remember { mutableStateOf<PlexItem?>(null) }
+    var marking by remember { mutableStateOf<IntroMarking?>(null) }
 
     val surfaceFocus = remember { FocusRequester() }
     val playNowFocus = remember { FocusRequester() }
@@ -863,6 +870,8 @@ private fun Playback(
         upNextVisible = false
         introSkipped = false
         speechEnd = null
+        unmarkedShow = null
+        marking = null
         // L'épisode en cours passe en dernier, même déjà joué : c'est lui qu'il ne faut pas relancer.
         played -= current.ratingKey
         played += current.ratingKey
@@ -879,9 +888,12 @@ private fun Playback(
         val duration = episode.duration ?: 0L
         val showKey = episode.grandparentRatingKey
         if (episode.type != "episode" || showKey == null || duration <= 0 || episode.knowsCredits(duration)) return@LaunchedEffect
-        val found = runCatching { app.introDb.markers(episode, app.plex.metadata(showKey), duration) }
-            .reported("Lecteur · génériques en ligne").getOrDefault(emptyList())
-        if (current.ratingKey == episode.ratingKey) current = current.withMarkers(found, duration)
+        val (show, found) = runCatching { app.plex.metadata(showKey).let { it to app.introDb.markers(episode, it, duration) } }
+            .reported("Lecteur · génériques en ligne").getOrNull() ?: return@LaunchedEffect
+        if (current.ratingKey != episode.ratingKey) return@LaunchedEffect
+        current = current.withMarkers(found, duration)
+        // Base muette, et non en panne : c'est le moment où un relevé sert.
+        if (settings.introDbKey.isNotBlank() && current.introMarker == null && duration in INTRO_FILE_MS && app.introDb.knows(episode, show)) unmarkedShow = show
     }
 
     // Suivi de la position + auto-skip du générique quand l'épisode arrive par enchaînement.
@@ -986,7 +998,7 @@ private fun Playback(
 
     // Générique à passer : celui du début, ou celui de fin quand une scène vient après.
     val skippable = current.skippableAt(positionMs, durationMs)?.takeUnless { introSkipped && it === current.introMarker }
-    val showSkip = skippable != null && !small && !stillThere
+    val showSkip = skippable != null && !small && !stillThere && marking == null
 
     // Simple proposition, la carte laisse la télécommande à la vidéo et cède la place aux commandes. Au décompte, elle passe devant.
     val countingDown = upNextVisible && countdown != null
@@ -995,6 +1007,30 @@ private fun Playback(
         if (countingDown) autoplayCancelled = true else speechEnd = null
         upNextVisible = false
         runCatching { surfaceFocus.requestFocus() }
+    }
+
+    fun closeMarking() {
+        marking = null
+        touch()
+        runCatching { surfaceFocus.requestFocus() }
+    }
+
+    fun sendMarking(mark: IntroMarking, intro: PlexMarker) {
+        val show = unmarkedShow ?: return
+        val episode = current
+        val length = durationNow()
+        marking = mark.copy(sending = true, failure = null)
+        // Dans l'app et non l'écran : une fois demandé, l'envoi aboutit même si on quitte la vidéo.
+        app.scope.launch(Dispatchers.Main) {
+            val sent = runCatching { app.introDb.submit(settings.introDbKey, episode, show, intro, length) }.reported("Lecteur · envoi du générique")
+            if (current.ratingKey != episode.ratingKey) return@launch
+            if (sent.isSuccess) {
+                // Il sert déjà ici, sans attendre que la base le valide.
+                current = current.withMarkers(listOf(intro), length)
+                unmarkedShow = null
+            }
+            if (marking != null) marking = mark.copy(sending = false, sent = sent.isSuccess, failure = sent.exceptionOrNull()?.let(::introRefusal))
+        }
     }
 
     // Priorité du focus télécommande : carte « À suivre » > bouton générique > surface du lecteur.
@@ -1020,6 +1056,11 @@ private fun Playback(
 
     /** Touches de lecture de la télécommande, d'un clavier ou d'un casque, où que soit la sélection. */
     fun onMediaKey(ev: KeyEvent): Boolean {
+        // Pendant le relevé d'un générique, la vidéo se place par petits sauts, sans miniature.
+        if (marking != null && (ev.key == Key.MediaFastForward || ev.key == Key.MediaRewind)) {
+            if (ev.type == KeyEventType.KeyDown) seekBy(if (ev.key == Key.MediaRewind) -SEEK_STEP_MS else SEEK_STEP_MS)
+            return true
+        }
         if (stillThere && (ev.key == Key.MediaFastForward || ev.key == Key.MediaRewind || ev.key == Key.MediaPrevious)) return true
         if (ev.key == Key.MediaFastForward) return onSeekKey(ev, 1)
         if (ev.key == Key.MediaRewind) return onSeekKey(ev, -1)
@@ -1056,7 +1097,7 @@ private fun Playback(
     }
 
     // La carte de fin prend la place des commandes ; la petite fenêtre n'a que la vidéo.
-    val commands = controlsVisible && !showCard && !small && !stillThere
+    val commands = controlsVisible && !showCard && !small && !stillThere && marking == null
     // Les sous-titres montent au-dessus des commandes, et ne redescendent qu'une fois qu'elles ont disparu. Téléphone
     // debout, l'image est loin des commandes.
     val raise = if (!commands) 0f else if (!isPhone) 0.36f else if (LocalConfiguration.current.run { screenWidthDp > screenHeightDp }) 0.32f else 0f
@@ -1158,6 +1199,7 @@ private fun Playback(
                     onScrubEnd = { endScrub() },
                     onTracks = if (tracks.hasAudioOrText()) ({ showTracks = true; touch() }) else null,
                     onNext = nextEp?.let { next -> { advance(next) } },
+                    onMarkIntro = if (unmarkedShow != null && !showPause && positionMs <= INTRO_OFFER_MS) ({ scrubMs = null; marking = IntroMarking() }) else null,
                     onFacts = { showFacts = !showFacts; touch() },
                     onVideoPlace = { videoPlace = it },
                     onCast = if (app.cast != null) ({ showCast = true; touch() }) else null,
@@ -1226,6 +1268,18 @@ private fun Playback(
                     icon = Icons.Default.Forward10,
                 )
             }
+        }
+
+        marking?.takeIf { !small }?.let { mark ->
+            IntroMarkingPanel(
+                mark, positionMs, isPlaying = showPause,
+                onStep = { seekBy(it); marking = mark.copy(failure = null) },
+                onToggle = { if (showPause) player.pause() else player.play() },
+                onMark = { marking = mark.at(player.currentPosition) },
+                onRestart = { mark.startMs?.let { player.seekTo(it); positionMs = it }; marking = IntroMarking() },
+                onSend = { sendMarking(mark, it) },
+                onClose = { closeMarking() },
+            )
         }
 
         val next = nextEp
