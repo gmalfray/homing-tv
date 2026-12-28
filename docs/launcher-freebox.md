@@ -12,6 +12,7 @@ l'interrupteur.*
 | Appareil | Comment faire |
 |----------|---------------|
 | Freebox Player POP | [Remplacer Oqee par Homing](#freebox-player-pop), depuis la télé |
+| Appareil Google TV | Même méthode que la Freebox : *Réglages > Accueil*, remplacer l'accueil d'origine, puis activer le service d'accessibilité |
 | Autre box ou télé Android TV | [Choisir Homing dans Android](#box-android-tv-classique) |
 | Garder l'accueil d'origine | [Homing en app seule](#homing-en-app-seule) |
 
@@ -85,8 +86,8 @@ Pour revenir à l'accueil d'origine, refaire *Applications par défaut > Écran 
 sélectionner le launcher du constructeur.
 
 > La commande `set-home-activity` fonctionne sur la plupart des appareils mais **pas sur la Freebox
-> POP**, où Oqee est prioritaire. Si une autre box impose aussi son accueil, le panneau « Écran
-> d'accueil » propose de la même façon de le remplacer.
+> POP**, où Oqee est prioritaire, ni là où l'accueil de Google TV l'est (vu sur un stick Xiaomi). Le panneau « Écran
+> d'accueil » le détecte et propose alors de le remplacer, comme sur la Freebox.
 
 ## Homing en app seule
 

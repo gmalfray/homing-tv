@@ -36,7 +36,7 @@ Réponds **Non**. C'est prêt : ta télé garde son écran d'accueil, et Homing 
 
 Réponds **Oui**. Il reste un réglage d'Android, que l'assistant t'ouvre :
 
-- **Freebox Player POP** : dans *Accessibilité*, active **Homing : touches de la télécommande**.
+- **Freebox Player POP et appareils Google TV** : dans *Accessibilité*, active **Homing : touches de la télécommande**.
 - **Autre box ou télé** : choisis **Homing** comme écran d'accueil.
 
 La touche Accueil de la télécommande ouvre alors Homing. Tu peux changer d'avis dans *Réglages > Accueil* :
