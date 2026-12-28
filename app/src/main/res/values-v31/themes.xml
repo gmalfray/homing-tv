@@ -1,0 +1,16 @@
+<resources>
+    <!-- Android 12 et plus affiche son propre écran de lancement : même fond et même logo que splash_window.xml. -->
+    <style name="Theme.Homing" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_window</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+        <item name="android:windowSplashScreenBackground">@color/night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_screen_icon</item>
+    </style>
+
+    <!-- Accueil : fond nu, sans logo au lancement. -->
+    <style name="Theme.Homing.Launcher" parent="Theme.Homing">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

@@ -1,0 +1,43 @@
+# Dependabot propose les mises à jour dans des pull requests. Rien n'est fusionné tout seul.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Paris
+    # Laisser passer une semaine : une version piégée est en général retirée avant.
+    # Les correctifs de sécurité n'attendent pas.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      # Kotlin à part : CodeQL doit d'abord connaître la nouvelle version.
+      kotlin:
+        patterns:
+          - 'org.jetbrains.kotlin*'
+        exclude-patterns:
+          - 'org.jetbrains.kotlinx*'
+      # Une seule pull request pour les petites mises à jour, une par bibliothèque pour les grandes.
+      petites-mises-a-jour:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - '*'

@@ -1,0 +1,95 @@
+name: Signaler un bug
+description: Quelque chose ne marche pas dans Homing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce rapport est **public**. N'y mets ni mot de passe, ni clé d'API, ni jeton Plex, ni adresse de ton serveur, et vérifie ce que montrent tes captures.
+  - type: input
+    id: version
+    attributes:
+      label: Version de Homing
+      description: Dans les Réglages de Homing, ou dans le nom de l'APK installé.
+      placeholder: 1.0.0-beta1
+    validations:
+      required: true
+  - type: dropdown
+    id: appareil
+    attributes:
+      label: Type d'appareil
+      options:
+        - Freebox Player POP
+        - Autre box ou télé Android TV
+        - Clé HDMI Android TV
+        - Téléphone
+        - Tablette
+        - Émulateur
+    validations:
+      required: true
+  - type: input
+    id: modele
+    attributes:
+      label: Modèle et version d'Android
+      placeholder: Mi TV Stick, Android 9
+  - type: dropdown
+    id: ecran
+    attributes:
+      label: Où est le problème ?
+      multiple: true
+      options:
+        - Écran d'accueil de la box (launcher)
+        - Accueil de l'application
+        - Bibliothèque
+        - Fiche d'un film ou d'une série
+        - Lecteur
+        - Diffusion sur une télé
+        - Commandes sur l'écran verrouillé
+        - Bande-annonce
+        - Nouveautés
+        - Recherche
+        - Ma liste
+        - Sorties à venir
+        - Téléchargement auto
+        - Téléchargements
+        - Réglages
+        - Installation ou mise à jour
+        - Autre
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Que se passe-t-il ?
+      description: Ce que tu vois, et ce que tu attendais. Tu peux glisser une capture ici.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Comment le reproduire ?
+      placeholder: |
+        1. Ouvrir la fiche d'une série
+        2. Appuyer sur Bas
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: frequence
+    attributes:
+      label: À quelle fréquence ?
+      options:
+        - À chaque fois
+        - De temps en temps
+        - Une seule fois
+    validations:
+      required: true
+  - type: checkboxes
+    id: verifications
+    attributes:
+      label: Avant d'envoyer
+      options:
+        - label: J'ai regardé si ce bug était déjà signalé.
+          required: true
+        - label: Mon texte et mes captures ne contiennent ni mot de passe, ni clé, ni adresse de serveur.
+          required: true

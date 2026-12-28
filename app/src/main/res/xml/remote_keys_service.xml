@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seulement les touches, aucun accès au contenu de l'écran. Si Homing remplace l'accueil de l'appareil, le service
+     demande aussi à savoir quand cet accueil s'affiche (voir RemoteKeysService). -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRequestFilterKeyEvents"
+    android:canRequestFilterKeyEvents="true"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/remote_keys_service_description" />

@@ -1,0 +1,4 @@
+<!-- Logo de l'écran de lancement d'Android 12 et plus : la zone système fait 288 dp, le logo y garde ses 128 dp de splash_window.xml. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/splash_logo"
+    android:inset="27.78%" />

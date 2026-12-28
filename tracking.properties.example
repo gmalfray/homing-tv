@@ -1,0 +1,4 @@
+# Copie ce fichier en tracking.properties (non versionné) pour brancher le service de suivi de séries.
+# Sans ce fichier (ni la variable d'environnement HOMING_TRACKING_URL), la
+# build compile mais la fonction de suivi reste inerte.
+TRACKING_URL=https://exemple.workers.dev

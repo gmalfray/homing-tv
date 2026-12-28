@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+  /* Fond transparent : tant que la video n'a pas demarre, l'image hero reste visible dessous. */
+  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; }
+  /* Lecteur masque au depart : on ne le revele (en fondu) qu'une fois la lecture reellement lancee,
+     ce qui evite le spinner de chargement YouTube sur une zone noire. Pendant le tampon, l'image hero
+     reste visible dessous. */
+  /* Agrandi de 25 % et centre : le bandeau titre que YouTube affiche en haut au demarrage (et que
+     controls: 0 ne supprime plus) sort de l'ecran. Le fond est un apercu voile, les bords rognes ne
+     manquent pas.
+     Cadre 1,4 fois plus grand, puis reduit d'autant : YouTube dessine ses icones a taille fixe, donc celle qu'il pose
+     au milieu pendant 4 s a chaque depart devient 1,4 fois plus petite. L'image garde sa taille.
+     Pas plus de 1,4 : YouTube choisit la qualite d'apres la taille du cadre, et ne laisse rien d'autre la regler.
+     Mesure du 28/12/2026 (Chrome, ecran 1080p) : 1080p jusqu'a 1,5, de la 4K a partir de 1,75. L'image n'y gagne
+     rien, et la box manque de memoire au point de fermer d'autres applications. */
+  #player { position: fixed; left: -20%; top: -20%; width: 140%; height: 140%; opacity: 0;
+            transition: opacity 400ms ease; transform: scale(0.892857); transform-origin: center center; pointer-events: none; }
+  #player.ready { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="player"></div>
+<script>
+  // La page reste ouverte tant que l'accueil est affiche, et son lecteur sert a toutes les bandes-annonces : creer
+  // celui de YouTube prend plusieurs secondes sur une box. L'app le pilote par playTrailer et stopTrailer, et lit
+  // la reponse dans le titre de la page : « page-ready », puis « finished:N » ou « stuck:N » pour la lecture N.
+  var videoId = null;
+  var playNumber = 0;
+  var startMuted = true;
+  var player = null;
+  var playerReady = false;
+  // Nombre de passages de la bande-annonce, choisi dans les Reglages :
+  // 0 = sans fin.
+  var maxPlays = 1;
+  var plays = 0;
+  // Vrai aussi quand il n'y a rien a lire.
+  var finished = true;
+
+  // Lecture lancee depuis ce temps : la premiere image est la, le rond de chargement est parti. L'icone que YouTube
+  // garde encore 4 s au milieu est assez petite pour ne pas gener (voir le style de #player).
+  var REVEAL_AFTER_MS = 300;
+  // Quand la lecture a commence. 0 = pas en lecture.
+  var playingSince = 0;
+
+  // Vrai tant qu'un panneau de l'app couvre l'accueil : la video attend, sans perdre sa position.
+  var held = false;
+
+  function isVisible() { return document.getElementById('player').classList.contains('ready'); }
+
+  // Le son part et s'arrete avec l'image.
+  function applySound() {
+    if (!player || !player.mute) return;
+    if (startMuted || !isVisible()) { player.mute(); } else { player.unMute(); player.setVolume(100); }
+  }
+
+  // YouTube affiche de lui-meme les sous-titres d'une video lancee sans le son, et aucun parametre ne l'en empeche
+  // (cc_load_policy ne sait que les forcer). On vide donc la piste et on retire le module, qui revient a chaque
+  // video : onApiChange signale son arrivee. Sans effet sur les sous-titres incrustes dans l'image.
+  function hideCaptions() {
+    if (!player || !player.unloadModule) return;
+    player.setOption('captions', 'track', {});
+    player.unloadModule('captions');
+  }
+
+  // La lecture (re)part.
+  function started() { playingSince = Date.now(); }
+
+  // Montre ou masque le lecteur. Chaque changement est note dans le journal Android (balise chromium), pour
+  // savoir ce qui etait a l'ecran quand une bande-annonce semble s'arreter ou repartir.
+  function show(visible) {
+    var el = document.getElementById('player');
+    if (el.classList.contains('ready') === visible) return;
+    el.classList.toggle('ready', visible);
+    applySound();
+    console.log('bande-annonce ' + (visible ? 'visible' : 'masquee') + ', passage ' + (plays + 1));
+  }
+
+  // Derniere lecture finie : fondu vers l'image hero, puis on previent l'app, qui arrete le lecteur. [stuck] : il
+  // n'a rien joue, l'app en refera un neuf.
+  function finish(stuck) {
+    if (finished) return;
+    finished = true;
+    show(false);
+    var title = (stuck ? 'stuck:' : 'finished:') + playNumber;
+    setTimeout(function () { document.title = title; }, 450);
+  }
+
+  // Les vignettes d'autres videos (ecran de fin YouTube) occupent au plus les 20 dernieres secondes, et
+  // on garde 2 s de marge (vues jusqu'a 21 s avant la fin sur l'emulateur). Le lecteur ne permet pas
+  // de les enlever, donc chaque lecture s'arrete avant elles. Sur une video courte, on ne coupe jamais plus du
+  // tiers.
+  var END_CARDS_SECONDS = 22;
+
+  // Vrai tant que le lecteur annonce encore l'ancienne position, juste apres un retour au debut.
+  var rewinding = false;
+
+  function endOfPlay() {
+    if (finished || rewinding) return;
+    plays++;
+    if (maxPlays > 0 && plays >= maxPlays) { finish(); return; }
+    rewinding = true;
+    show(false);
+    started();
+    player.seekTo(0);
+    player.playVideo();
+  }
+
+  // Vrai quand la position avance pour de bon : l'etat annonce par le lecteur peut rester en retard.
+  var markTime = 0;
+  var markAt = 0;
+  function moving(time) {
+    var now = Date.now();
+    if (now - markAt < 1000) return false;
+    var advanced = time - markTime;
+    var elapsed = (now - markAt) / 1000;
+    markTime = time;
+    markAt = now;
+    return advanced > elapsed * 0.5 && advanced < elapsed * 2;
+  }
+
+  // Video refusee par YouTube, ou reseau perdu : au bout de 30 s sans lecture, on rend la main a l'app comme si
+  // elle etait finie. Derriere un panneau ou page cachee, l'attente est normale.
+  var STUCK_SECONDS = 30;
+  var stuckFor = 0;
+  setInterval(function () {
+    // Video visible : elle tourne, meme si l'etat annonce par le lecteur est en retard (voir moving).
+    var playing = isVisible() ||
+      (player && player.getPlayerState && player.getPlayerState() === 1);
+    stuckFor = (finished || playing || held || document.hidden) ? 0 : stuckFor + 1;
+    if (stuckFor >= STUCK_SECONDS) { finish(true); }
+  }, 1000);
+
+  function watchEnd() {
+    if (finished) return;
+    var duration = player.getDuration();
+    if (!(duration > 0)) return;
+    // Marge pour le fondu (400 ms) et l'intervalle entre deux controles.
+    var stopAt = duration - Math.min(END_CARDS_SECONDS, duration / 3) - 0.7;
+    var time = player.getCurrentTime();
+    if (time >= stopAt) { endOfPlay(); return; }
+    rewinding = false;
+    // Verifie a chaque controle, et pas seulement au changement d'etat : apres un retour au debut, l'annonce de
+    // lecture peut arriver trop tot et etre ignoree. L'image fixe restait alors devant une video qui tournait.
+    if (player.getPlayerState() === YT.PlayerState.PLAYING || moving(time)) {
+      if (!playingSince) { started(); }
+      if (Date.now() - playingSince >= REVEAL_AFTER_MS) { show(true); }
+    }
+  }
+
+  function onYouTubeIframeAPIReady() {
+    player = new YT.Player('player', {
+      playerVars: {
+        autoplay: 1, controls: 0, rel: 0, modestbranding: 1,
+        fs: 0, iv_load_policy: 3, playsinline: 1, disablekb: 1
+      },
+      events: {
+        onReady: function () {
+          playerReady = true;
+          applySound();
+          if (!finished) { load(); }
+          setInterval(watchEnd, 200);
+        },
+        onApiChange: function () {
+          if ((player.getOptions() || []).indexOf('captions') >= 0) { hideCaptions(); }
+        },
+        // Video retiree ou interdite hors de YouTube.
+        onError: function () { finish(); },
+        onStateChange: function (e) {
+          // La lecture demarre vraiment : watchEnd revelera le lecteur en fondu, sans spinner.
+          // Hors lecture (tampon, pause), on le masque de nouveau : sinon l'icone lecture ou le spinner YouTube
+          // apparaissent au milieu du heros.
+          if (finished) return;
+          if (e.data === YT.PlayerState.PLAYING) { started(); if (held) { player.pauseVideo(); } hideCaptions(); }
+          else if (e.data === YT.PlayerState.BUFFERING || e.data === YT.PlayerState.PAUSED) { playingSince = 0; show(false); }
+          // Secours : normalement watchEnd a deja relance ou arrete la lecture.
+          if (e.data === YT.PlayerState.ENDED) { rewinding = false; endOfPlay(); }
+        }
+      }
+    });
+  }
+
+  function load() {
+    // Le lecteur peut annoncer encore un instant la position de la video d'avant.
+    rewinding = true;
+    if (held) { player.cueVideoById(videoId); } else { player.loadVideoById(videoId); }
+  }
+
+  // Appele depuis l'app : joue cette bande-annonce depuis le debut, [count] fois.
+  window.playTrailer = function (id, muted, count, number) {
+    window.stopTrailer();
+    videoId = id;
+    startMuted = muted;
+    maxPlays = count;
+    playNumber = number;
+    plays = 0;
+    stuckFor = 0;
+    markAt = 0;
+    held = false;
+    finished = false;
+    // Lecteur pas encore pret : onReady la lancera.
+    if (playerReady) { load(); }
+  };
+
+  // Appele depuis l'app quand on change de titre : la video disparait tout de suite, sans fondu, car le fond a deja
+  // change dessous. Le lecteur reste pret pour la suivante.
+  window.stopTrailer = function () {
+    finished = true;
+    playingSince = 0;
+    clearInterval(resumeTimer);
+    var el = document.getElementById('player');
+    el.style.transition = 'none';
+    show(false);
+    void el.offsetWidth;
+    el.style.transition = '';
+    if (playerReady) { player.stopVideo(); }
+  };
+
+  // Appele depuis l'app pour couper/activer le son sans recharger la video.
+  window.setMuted = function (m) {
+    startMuted = m;  // lecteur pas encore pret ou pas encore visible : ce choix s'appliquera a ce moment-la
+    applySound();
+  };
+
+  // Appele au retour sur le launcher (fiche ou app refermee) : la mise en pause de la WebView a arrete la
+  // video et rien ne la relance. On insiste quelques secondes, meme si le lecteur se dit en lecture : la page
+  // peut se croire encore cachee juste apres le retour, et la pause d'un appui sur Accueil n'arrive qu'ensuite.
+  var YT_PLAYING = 1;
+  var YT_BUFFERING = 3;
+  var resumeTimer = null;
+  window.resumeTrailer = function () {
+    held = false;
+    clearInterval(resumeTimer);
+    var tries = 0;
+    function attempt() {
+      // Lecteur pas encore pret : onReady lancera la lecture.
+      var ready = player && player.playVideo && player.getPlayerState;
+      var state = ready ? player.getPlayerState() : null;
+      if (finished || ++tries > 10) { clearInterval(resumeTimer); return; }
+      // Page cachee (pas encore revenue, ou deja requittee) : surtout ne pas lancer le son en arriere-plan.
+      if (ready && !document.hidden && state !== YT_BUFFERING) { player.playVideo(); }
+    }
+    resumeTimer = setInterval(attempt, 500);
+    attempt();
+  };
+
+  // Appele a l'ouverture d'un panneau (recherche, menu) : la video reprendra au meme endroit a sa fermeture.
+  window.pauseTrailer = function () {
+    held = true;
+    clearInterval(resumeTimer);
+    if (!finished && player && player.pauseVideo) { player.pauseVideo(); }
+  };
+
+  var tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+  document.title = 'page-ready';
+</script>
+</body>
+</html>

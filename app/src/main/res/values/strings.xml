@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Homing</string>
+    <string name="remote_keys_service">Homing : touches de la télécommande</string>
+    <string name="remote_keys_service_description">La touche muet allume ou coupe le son des bandes-annonces de l\'accueil. Si tu l\'as choisi dans les réglages de Homing, la touche Accueil ouvre Homing. Homing ne voit pas ce qui est affiché à l\'écran et n\'enregistre aucune touche.</string>
+</resources>

@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Trouver le Wi-Fi de la maison, pour y chercher les télés où diffuser (voir LocalNetwork). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Dictée intégrée à l'écran de recherche (micro de la télécommande), sans l'overlay du système. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Désinstaller une app depuis l'accueil : sans elle, Android referme sa confirmation sans rien dire. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!-- Mise à jour de Homing depuis Homing : Android demande une confirmation. La seconde l'évite sur Android 12
+         et plus, une fois Homing autorisé à installer des applications. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <!-- Quitter l'économiseur d'écran quand la touche Accueil ouvre Homing (voir RemoteKeysService). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Suivre la lecture pendant une diffusion sur une télé, téléphone en veille compris (voir CastService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <!-- Montrer sur l'écran verrouillé du téléphone ce que joue la télé, dès son démarrage (voir TvControlsService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Arrêt au mieux d'une app depuis le menu de l'accueil (tue ses processus d'arrière-plan). -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+
+    <!-- Publier les médias en cours dans la rangée « Continuer à regarder » de l'accueil Android TV. -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
+
+    <!-- Rend visible le service de reconnaissance vocale (requis depuis Android 11 pour l'interroger). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- Présence de l'écran « Accès aux notifications » (absent de certaines box, dont la Freebox POP). -->
+        <intent>
+            <action android:name="android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS" />
+        </intent>
+        <!-- Autres écrans d'accueil : Homing ne cesse d'être le sien que s'il en reste un. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- Visibilité des applications lançables, pour la rangée « Applications » de l'accueil launcher. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <!-- Leanback non requis : l'app s'installe aussi sur téléphone/tablette, pas seulement sur Android TV. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Le trafic en clair reste permis : une interface Deluge de seedbox n'est pas toujours en HTTPS. -->
+    <application
+        android:name=".HomingApp"
+        android:allowBackup="false"
+        android:banner="@drawable/banner"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Homing"
+        android:usesCleartextTraffic="true">
+        <!-- Google Cast, lancé seulement sur téléphone (voir CastCenter). -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="io.github.gmalfray.homing.data.cast.CastOptionsProvider" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="fullUser"
+            android:supportsPictureInPicture="true">
+            <!-- Ouverture directe d'un média depuis l'accueil launcher ou les vignettes Android TV. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="homing" android:host="open" />
+            </intent-filter>
+        </activity>
+
+        <!-- Icône et bannière de l'app : une seule de ces entrées est active (voir AppIcon). MainActivity reste
+             active et l'écran d'accueil (LauncherActivity) n'est jamais touché. -->
+        <activity-alias
+            android:name=".IconEveryday"
+            android:enabled="true"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconChristmas"
+            android:enabled="false"
+            android:exported="true"
+            android:banner="@drawable/banner_noel"
+            android:icon="@mipmap/ic_launcher_noel"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconNewYear"
+            android:enabled="false"
+            android:exported="true"
+            android:banner="@drawable/banner_nouvel_an"
+            android:icon="@mipmap/ic_launcher_nouvel_an"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconValentine"
+            android:enabled="false"
+            android:exported="true"
+            android:banner="@drawable/banner_saint_valentin"
+            android:icon="@mipmap/ic_launcher_saint_valentin"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconEaster"
+            android:enabled="false"
+            android:exported="true"
+            android:banner="@drawable/banner_paques"
+            android:icon="@mipmap/ic_launcher_paques"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:banner="@drawable/banner_musique"
+            android:icon="@mipmap/ic_launcher_musique"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconBastille"
+            android:enabled="false"
+            android:exported="true"
+            android:banner="@drawable/banner_quatorze_juillet"
+            android:icon="@mipmap/ic_launcher_quatorze_juillet"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconHalloween"
+            android:enabled="false"
+            android:exported="true"
+            android:banner="@drawable/banner_halloween"
+            android:icon="@mipmap/ic_launcher_halloween"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Accueil launcher : écran d'accueil de l'appareil, séparé de l'app (plein écran, menu caché). -->
+        <activity
+            android:name=".LauncherActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="fullUser"
+            android:stateNotNeeded="true"
+            android:theme="@style/Theme.Homing.Launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Passage en app seule depuis un écran ouvert par le launcher (voir AppOnlyActivity). -->
+        <activity
+            android:name=".AppOnlyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="${applicationId}.apponly"
+            android:theme="@style/Theme.Homing.Launcher" />
+
+        <!-- Lecteur « en cours de lecture » : lit les sessions média du système, et donne à la cloche
+             de l'accueil les notifications en cours. L'utilisateur active l'accès une fois dans les réglages. -->
+        <service
+            android:name=".data.media.HomingNotificationListener"
+            android:exported="false"
+            android:label="Homing : lecteur média"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".data.cast.CastService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".data.remote.TvControlsService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Activé seulement sur un téléphone relié à une télé : une télé n'a pas à lancer Homing à son démarrage. -->
+        <receiver
+            android:name=".data.remote.TvControlsStarter"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Touche muet pendant l'aperçu d'une bande-annonce : Android ne la passe jamais à l'app affichée sur
+             une TV. L'utilisateur active le service une fois (voir docs/launcher-freebox.md). -->
+        <service
+            android:name=".data.media.RemoteKeysService"
+            android:exported="false"
+            android:label="@string/remote_keys_service"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/remote_keys_service" />
+        </service>
+    </application>
+</manifest>

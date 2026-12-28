@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.Homing" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_window</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+    </style>
+
+    <!-- Accueil : fond nu, sans logo au lancement. -->
+    <style name="Theme.Homing.Launcher" parent="Theme.Homing">
+        <item name="android:windowBackground">@color/night</item>
+    </style>
+</resources>
