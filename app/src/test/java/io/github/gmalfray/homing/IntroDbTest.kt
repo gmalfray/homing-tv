@@ -94,6 +94,7 @@ class IntroDbTest {
     @Test fun `un envoi refusé se dit`() = runTest {
         val refused = runCatching { send(MockResponse().setResponseCode(401)) }.exceptionOrNull()!!
         assertEquals("TheIntroDB refuse ta clé : vérifie-la dans les Réglages.", introRefusal(refused))
+        assertEquals("TheIntroDB refuse cette clé.", introRefusal(refused, inSettings = true))
     }
 
     @Test fun `la clé est vérifiée sans rien publier`() = runTest {

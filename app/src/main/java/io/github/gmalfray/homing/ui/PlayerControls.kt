@@ -196,7 +196,7 @@ private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus:
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (view.scrubMs != null) ScrubPreview(view, 176.dp)
-            else actions.onMarkIntro?.let { TvPill(MARK_INTRO, it, Modifier.align(Alignment.End), icon = Icons.Default.Flag) }
+            else actions.onMarkIntro?.let { TvPill(MARK_INTRO, it, onImage.align(Alignment.End), icon = Icons.Default.Flag) }
             TimeBar(view, actions, active = true)
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvPill("Début", actions.onRestart, icon = Icons.Default.Replay)

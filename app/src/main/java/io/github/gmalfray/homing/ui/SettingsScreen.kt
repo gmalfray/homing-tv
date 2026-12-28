@@ -845,7 +845,7 @@ private fun SeekPicturesPanel(settings: AppSettings) {
 
 /** Teste la clé de TheIntroDB et dit ce qu'il en est. */
 private suspend fun introKeyCheck(app: HomingApp, key: String): String = runCatching { app.introDb.checkKey(key) }
-    .fold({ "Connexion réussie. En pause au début d'un épisode, le lecteur propose « Marquer le générique »." }, { introRefusal(it) })
+    .fold({ "Connexion réussie. En pause au début d'un épisode, le lecteur propose « Marquer le générique »." }, { introRefusal(it, inSettings = true) })
 
 /** Télé : clé qui permet d'envoyer les génériques manquants. Elle se saisit depuis un téléphone. */
 @Composable
@@ -859,7 +859,8 @@ private fun IntroKeyPanel(settings: AppSettings) {
         if (ready) "Clé TheIntroDB enregistrée." else "Quand personne n'a relevé un générique, marque-le toi-même pendant une pause.",
         extra = if (ready) emptyList() else listOf("Il faut une clé TheIntroDB, gratuite. Elle se saisit dans « Depuis un téléphone »."),
     ) {
-        if (ready) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // L'un sous l'autre : en descendant, la télécommande arrive sur « Tester », pas sur le retrait.
+        if (ready) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton("Tester", { test = "Test en cours"; scope.launch { test = introKeyCheck(app, settings.introDbKey) } })
             PillButton("Retirer la clé", { test = null; scope.launch { app.settings.update { it.copy(introDbKey = "") } } })
         }

@@ -56,8 +56,8 @@ internal data class IntroMarking(
 }
 
 /** Pourquoi TheIntroDB n'a pas pris un relevé, ou une clé. */
-internal fun introRefusal(error: Throwable): String = when ((error as? HttpException)?.code) {
-    401, 403 -> "TheIntroDB refuse ta clé : vérifie-la dans les Réglages."
+internal fun introRefusal(error: Throwable, inSettings: Boolean = false): String = when ((error as? HttpException)?.code) {
+    401, 403 -> if (inSettings) "TheIntroDB refuse cette clé." else "TheIntroDB refuse ta clé : vérifie-la dans les Réglages."
     400, 404, 409, 422 -> "TheIntroDB n'a pas accepté ce générique."
     else -> error.readable()
 }

@@ -1029,7 +1029,8 @@ private fun Playback(
                 current = current.withMarkers(listOf(intro), length)
                 unmarkedShow = null
             }
-            if (marking != null) marking = mark.copy(sending = false, sent = sent.isSuccess, failure = sent.exceptionOrNull()?.let(::introRefusal))
+            // Quitté pendant l'envoi : un merci serait de trop, mais un échec rouvre le relevé, pour qu'il ne soit pas perdu.
+            if (marking != null || sent.isFailure) marking = mark.copy(sending = false, sent = sent.isSuccess, failure = sent.exceptionOrNull()?.let(::introRefusal))
         }
     }
 
