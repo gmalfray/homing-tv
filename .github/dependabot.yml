@@ -20,6 +20,10 @@ updates:
           - 'org.jetbrains.kotlin*'
         exclude-patterns:
           - 'org.jetbrains.kotlinx*'
+      # okhttp et son serveur de test ne marchent qu'à la même version.
+      okhttp:
+        patterns:
+          - 'com.squareup.okhttp3*'
       # Une seule pull request pour les petites mises à jour, une par bibliothèque pour les grandes.
       petites-mises-a-jour:
         patterns:
