@@ -26,6 +26,7 @@ import io.github.gmalfray.homing.data.search.SearchHistoryStore
 import io.github.gmalfray.homing.data.search.TitleSearch
 import io.github.gmalfray.homing.data.tmdb.BrandCache
 import io.github.gmalfray.homing.data.tmdb.BrandLink
+import io.github.gmalfray.homing.data.tmdb.FrenchTrailer
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TmdbClient
 import io.github.gmalfray.homing.data.tmdb.YoutubeTrailers
@@ -352,19 +353,36 @@ class HomingApp : Application(), ImageLoaderFactory {
      */
     suspend fun resolveTitleLogo(item: PlexItem): TitleLogo {
         val s = settings.current()
-        val whole = item.type == "movie" || item.type == "show"
-        // La fiche du film ou de la série porte l'identifiant TMDb, absent d'un épisode et de certaines listes.
-        val ownerKey = if (whole) item.ratingKey else item.grandparentRatingKey ?: item.parentRatingKey
-        val owner = if (whole && item.tmdbId != null || ownerKey == null) {
-            item
-        } else {
-            runCatching { plex.metadata(ownerKey) }.reported("Plex · fiche du titre").getOrNull()
-        }
+        val owner = runCatching { wholeTitle(item) }.reported("Plex · fiche du titre").getOrNull()
         val plexLogo = PlexClient.rawImageUrl(s, item.clearLogoPath) ?: PlexClient.rawImageUrl(s, owner?.clearLogoPath)
         val tmdbId = owner?.takeIf { it.type == "movie" || it.type == "show" }?.tmdbId
         if (!s.tmdbReady || tmdbId == null) return TitleLogo(plexLogo)
         val kind = if (owner.type == "movie") MediaKind.MOVIE else MediaKind.TV
         return if (plexLogo == null) TitleLogo(tmdb.titleLogo(kind, tmdbId)) else tmdb.frenchLogo(kind, tmdbId, plexLogo)
+    }
+
+    /**
+     * Bande-annonce en français d'un média Plex, comme le bouton de sa fiche. Pour une saison ou un épisode, c'est
+     * celle de la série.
+     */
+    suspend fun trailer(item: PlexItem): FrenchTrailer? {
+        val title = wholeTitle(item) ?: return null
+        val kind = when (title.type) {
+            "movie" -> MediaKind.MOVIE
+            "show" -> MediaKind.TV
+            else -> return null
+        }
+        return tmdb.trailer(kind, title.displayTitle, title.year, title.tmdbId)
+    }
+
+    /**
+     * Le film ou la série de [item], avec son identifiant TMDb : il manque sur un épisode, une saison et certaines
+     * listes, mais la fiche Plex du titre le porte.
+     */
+    private suspend fun wholeTitle(item: PlexItem): PlexItem? {
+        val whole = item.type == "movie" || item.type == "show"
+        val key = if (whole) item.ratingKey else item.grandparentRatingKey ?: item.parentRatingKey
+        return if (whole && item.tmdbId != null || key == null) item else plex.metadata(key)
     }
 
     /**

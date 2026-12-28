@@ -60,7 +60,8 @@ film ou de la série en cours, quand elle existe, sinon l'image du programme. Un
 - **Délai et son** : *Réglages de Homing > Accueil* propose un départ après 0,5, 1, 2,5, 5 ou
   10 secondes, avec ou sans le son.
 - **Enchaînement** : à la fin d'une bande-annonce, la sélection passe au titre suivant et fait le tour de la
-  rangée, en sautant les titres sans bande-annonce. Elle s'arrête de retour au titre de départ, ou après une
+  rangée. Un titre sans bande-annonce en français garde son image 5 secondes ; une saison ou un épisode joue celle
+  de sa série. Elle s'arrête de retour au titre de départ, ou après une
   demi-heure sans toucher la télécommande. Un appui reprend la main à tout moment. *Réglages de Homing > Accueil*
   permet de le couper : la bande-annonce passe alors une ou plusieurs fois sur le même titre.
 - **Touche muet** : elle allume et coupe le son de l'aperçu, une fois

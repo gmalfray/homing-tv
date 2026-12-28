@@ -11,6 +11,12 @@ class RailTourTest {
         assertEquals(listOf(Move.NEXT, Move.NEXT, Move.BACK_TO_START), List(3) { tour.move(now = 1_000, cards = 3) })
     }
 
+    @Test fun `une carte sans bande-annonce reste 5 secondes en tout`() {
+        assertEquals(3_500L, RailTour.pauseAfter(shownMs = 1_500))
+        assertEquals(RailTour.PAUSE_MS, RailTour.pauseAfter(shownMs = 10_000))
+        assertEquals(RailTour.PAUSE_MS, RailTour.pauseAfter(shownMs = 120_000))
+    }
+
     @Test fun `une carte seule ne s'enchaine pas`() {
         assertEquals(Move.STOP, RailTour(startedAt = 0).move(now = 1_000, cards = 1))
     }

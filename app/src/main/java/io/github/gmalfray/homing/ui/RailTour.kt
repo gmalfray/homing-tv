@@ -22,5 +22,11 @@ internal class RailTour(private val startedAt: Long) {
 
         /** Temps laissé à l'image fixe entre la fin d'une bande-annonce et le départ vers la carte suivante. */
         const val PAUSE_MS = 1_500L
+
+        /** Temps passé au moins sur une carte sans bande-annonce : plus court, elle semblerait sautée. */
+        const val STILL_MS = 5_000L
+
+        /** Attente avant la carte suivante, quand celle-ci est affichée depuis [shownMs] et n'a rien ou plus rien à jouer. */
+        fun pauseAfter(shownMs: Long): Long = maxOf(PAUSE_MS, STILL_MS - shownMs)
     }
 }

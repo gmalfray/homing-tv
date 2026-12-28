@@ -397,7 +397,7 @@ class TmdbClient(
         if (knownId != null) return trailer(kind, knownId)
         return cachedTrailer("${kind.path}:$title:$year") {
             val known = resolveIds(kind, title, year).firstNotNullOfOrNull { tmdbTrailer(kind, it) }
-            orYoutube(known) { youtube, fullOnly -> youtube.find(title, year, fullOnly = fullOnly) }
+            orYoutube(known) { youtube, fullOnly -> youtube.find(title, year, series = kind == MediaKind.TV, fullOnly = fullOnly) }
         }
     }
 
