@@ -17,15 +17,32 @@ J'ai créé Homing pour mes besoins personnels, et je le partage au cas où il s
 
 Il te faut une télé ou une box sous Android 8 ou plus récent, et un compte Plex.
 
-1. **Installe.** Sur la télé, ouvre l'app **Downloader** (gratuite, sur le Play Store) et saisis ce code :
+### Installer
+
+1. Sur la télé, ouvre l'app **Downloader** (gratuite, sur le Play Store) et saisis ce code :
 
    ```
    6128668
    ```
 
-2. **Relie Plex.** Ouvre Homing, puis tape le code affiché sur [plex.tv/link](https://plex.tv/link).
-3. **C'est prêt.** L'assistant te propose encore les téléchargements, la langue et l'écran d'accueil. Tout peut se régler plus
-   tard.
+2. Ouvre Homing, puis tape le code affiché sur [plex.tv/link](https://plex.tv/link).
+3. Suis l'assistant. À la question « Veux-tu faire de Homing ton écran d'accueil ? », choisis :
+
+### Homing comme simple app
+
+Réponds **Non**. C'est prêt : ta télé garde son écran d'accueil, et Homing s'ouvre comme les autres apps.
+
+### Homing comme écran d'accueil
+
+Réponds **Oui**. Il reste un réglage d'Android, que l'assistant t'ouvre :
+
+- **Freebox Player POP** : dans *Accessibilité*, active **Homing : touches de la télécommande**.
+- **Autre box ou télé** : choisis **Homing** comme écran d'accueil.
+
+La touche Accueil de la télécommande ouvre alors Homing. Tu peux changer d'avis dans *Réglages > Accueil* :
+[plus de détails](docs/launcher-freebox.md).
+
+### Un souci ?
 
 La télé refuse d'installer ? Autorise Downloader dans ses *Sources inconnues* :
 [où trouver ce réglage](docs/installation.md#sur-une-télé-ou-une-box-sans-ordinateur). Pour un téléphone, un ordinateur ou une
