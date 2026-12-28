@@ -18,9 +18,11 @@ met les deux à disposition. Pour faire de Homing l'écran d'accueil, voir
 
 ### Sur un téléphone ou une tablette
 
-1. Autoriser l'installation depuis la source utilisée (navigateur, gestionnaire de fichiers) dans
-   **Paramètres > Applications > Accès spécifiques > Installer des applications inconnues**.
-2. Ouvrir le fichier `homing-x.y.z.apk` et confirmer.
+1. Avec le navigateur de l'appareil, télécharger
+   [homing.apk](https://github.com/gmalfray/homing-tv/releases/latest/download/homing.apk).
+2. Ouvrir le fichier et confirmer. La première fois, Android demande d'autoriser le navigateur à installer des
+   applications. Ce réglage se trouve aussi dans **Paramètres > Applications > Accès spécifiques > Installer des
+   applications inconnues** ; le nom des menus varie selon la marque.
 
 ### Sur une télé ou une box, sans ordinateur
 

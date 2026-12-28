@@ -15,9 +15,10 @@ J'ai créé Homing pour mes besoins personnels, et je le partage au cas où il s
 
 ## Démarrage rapide
 
-Il te faut une télé ou une box sous Android 8 ou plus récent, et un compte Plex.
+Il te faut un compte Plex et un appareil sous Android 8 ou plus récent : [une télé ou une box](#sur-la-télé), ou
+[un téléphone](#sur-un-téléphone).
 
-### Installer
+### Sur la télé
 
 1. Sur la télé, ouvre l'app **Downloader** (gratuite, sur le Play Store) et saisis ce code :
 
@@ -28,11 +29,11 @@ Il te faut une télé ou une box sous Android 8 ou plus récent, et un compte Pl
 2. Ouvre Homing, puis tape le code affiché sur [plex.tv/link](https://plex.tv/link).
 3. Suis l'assistant. À la question « Veux-tu faire de Homing ton écran d'accueil ? », choisis :
 
-### Homing comme simple app
+#### Homing comme simple app
 
 Réponds **Non**. C'est prêt : ta télé garde son écran d'accueil, et Homing s'ouvre comme les autres apps.
 
-### Homing comme écran d'accueil
+#### Homing comme écran d'accueil
 
 Réponds **Oui**. Il reste un réglage d'Android, que l'assistant t'ouvre :
 
@@ -42,11 +43,20 @@ Réponds **Oui**. Il reste un réglage d'Android, que l'assistant t'ouvre :
 La touche Accueil de la télécommande ouvre alors Homing. Tu peux changer d'avis dans *Réglages > Accueil* :
 [plus de détails](docs/launcher-freebox.md).
 
+### Sur un téléphone
+
+1. Avec le navigateur du téléphone, télécharge
+   [homing.apk](https://github.com/gmalfray/homing-tv/releases/latest/download/homing.apk).
+2. Ouvre le fichier et accepte l'installation. La première fois, Android te demande d'autoriser ton navigateur à installer des
+   applications.
+3. Ouvre Homing, puis tape le code affiché sur [plex.tv/link](https://plex.tv/link). C'est prêt : le reste de l'assistant est
+   facultatif.
+
 ### Un souci ?
 
 La télé refuse d'installer ? Autorise Downloader dans ses *Sources inconnues* :
-[où trouver ce réglage](docs/installation.md#sur-une-télé-ou-une-box-sans-ordinateur). Pour un téléphone, un ordinateur ou une
-clé USB, voir [Installer Homing](docs/installation.md).
+[où trouver ce réglage](docs/installation.md#sur-une-télé-ou-une-box-sans-ordinateur). Pour installer avec un
+ordinateur ou une clé USB, voir [Installer Homing](docs/installation.md).
 
 ## Ce que fait Homing
 
