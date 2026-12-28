@@ -80,6 +80,8 @@ data class AppSettings(
     val moviesPath: String = "",
     val showsPath: String = "",
     val tmdbApiKey: String = "",
+    /** Clé personnelle de TheIntroDB, pour y envoyer les génériques manquants. Vide : Homing n'en propose pas l'envoi. */
+    val introDbKey: String = "",
     val plexAccountId: String = "",
     val plexAccountName: String = "",
     val plexAccountAvatar: String = "",
@@ -208,6 +210,7 @@ class SettingsStore(
         val moviesPath = stringPreferencesKey("movies_path")
         val showsPath = stringPreferencesKey("shows_path")
         val tmdbApiKey = stringPreferencesKey("tmdb_api_key")
+        val introDbKey = stringPreferencesKey("intro_db_key")
         val plexAccountId = stringPreferencesKey("plex_account_id")
         val plexAccountName = stringPreferencesKey("plex_account_name")
         val plexAccountAvatar = stringPreferencesKey("plex_account_avatar")
@@ -247,7 +250,7 @@ class SettingsStore(
         val prefsBase = stringPreferencesKey("prefs_base")
 
         /** Réglages sensibles, chiffrés par [SecretCipher] (l'adresse Deluge peut porter un mot de passe). */
-        val secrets = listOf(plexAccountToken, plexServerToken, indexerApiKey, delugeUrl, delugePassword, tmdbApiKey, trackingSession, remoteLinks)
+        val secrets = listOf(plexAccountToken, plexServerToken, indexerApiKey, delugeUrl, delugePassword, tmdbApiKey, introDbKey, trackingSession, remoteLinks)
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map(::read)
@@ -301,6 +304,7 @@ class SettingsStore(
             prefs[Keys.moviesPath] = result.moviesPath.trim()
             prefs[Keys.showsPath] = result.showsPath.trim()
             prefs[Keys.tmdbApiKey] = cipher.encrypt(result.tmdbApiKey.trim())
+            prefs[Keys.introDbKey] = cipher.encrypt(result.introDbKey.trim())
             prefs[Keys.plexAccountId] = result.plexAccountId
             prefs[Keys.plexAccountName] = result.plexAccountName
             prefs[Keys.plexAccountAvatar] = result.plexAccountAvatar
@@ -372,6 +376,7 @@ class SettingsStore(
         showsPath = prefs[Keys.showsPath].orEmpty(),
         // Repli sur la clé embarquée au build quand l'utilisateur n'en a pas saisi : l'app marche d'emblée.
         tmdbApiKey = secret(prefs, Keys.tmdbApiKey).takeIf { it.isNotBlank() } ?: BuildConfig.TMDB_API_KEY,
+        introDbKey = secret(prefs, Keys.introDbKey),
         plexAccountId = prefs[Keys.plexAccountId].orEmpty(),
         plexAccountName = prefs[Keys.plexAccountName].orEmpty(),
         plexAccountAvatar = prefs[Keys.plexAccountAvatar].orEmpty(),

@@ -1,5 +1,6 @@
 package io.github.gmalfray.homing.data
 
+import io.github.gmalfray.homing.data.playback.IntroDb
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.ServerSocket
@@ -108,6 +109,7 @@ class RemoteConfigServer(private val store: SettingsStore) {
                 moviesPath = form.value("moviesPath") ?: s.moviesPath,
                 showsPath = form.value("showsPath") ?: s.showsPath,
                 tmdbApiKey = form.value("tmdbApiKey") ?: s.tmdbApiKey,
+                introDbKey = form.value("introDbKey") ?: s.introDbKey,
                 trackingUrl = trackingUrl ?: s.trackingUrl,
                 trackingUrlShared = trackingUrl == null && s.trackingUrlShared,
                 downloaderDevice = form["downloaderDevice"]?.let { it == "oui" } ?: s.downloaderDevice,
@@ -162,6 +164,10 @@ ${field("trackingUrl", "Adresse de ton service (facultatif)", s.trackingUrl, "vi
     <option value="non"${if (!s.downloaderDevice) " selected" else ""}>Non, un autre appareil s'en charge</option>
   </select>
 </label>
+<h2>Génériques manquants</h2>
+<p>Pour marquer un générique depuis la télé et l'envoyer à TheIntroDB, crée un compte gratuit sur
+<a href="${IntroDb.KEY_URL}" target="_blank" rel="noopener">theintrodb.org</a>, puis colle ta clé ici.</p>
+${field("introDbKey", "Clé API de TheIntroDB (facultatif)", s.introDbKey, "à générer sur leur page API", secret = true)}
 <button type="submit">Enregistrer</button>
 </form></main></body></html>"""
     }
