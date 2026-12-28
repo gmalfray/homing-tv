@@ -10,7 +10,8 @@ met les deux à disposition. Pour faire de Homing l'écran d'accueil, voir
 - **Version publiée** : page [Releases](https://github.com/gmalfray/homing-tv/releases) du dépôt,
   fichier `homing-x.y.z.apk`.
 - **Toujours la dernière version** : `github.com/gmalfray/homing-tv/releases/latest/download/homing.apk`. Cette adresse ne
-  change jamais et télécharge directement l'APK : celui de la dernière bêta de la 1.0, puis, une fois la 1.0 sortie, aux versions définitives seulement.
+  change jamais et télécharge directement l'APK : celui de la dernière bêta de la 1.0, puis, une fois la 1.0 sortie,
+  celui de la dernière version définitive. Dans l'app Downloader, le code `6128668` y mène.
 - **Build maison** : voir [Construire et publier](release.md).
 
 ## Poser l'APK sur l'appareil
@@ -30,7 +31,7 @@ fichier à partir de son adresse.
 2. L'autoriser à installer des applications : *Paramètres > Préférences relatives à l'appareil > Sécurité et
    restrictions > Sources inconnues*, puis activer **Downloader**. C'est le chemin de la **Freebox Player POP** et de
    beaucoup de box sous Android TV. Sur un appareil Google TV, voir la note plus bas.
-3. Ouvrir Downloader et saisir l'adresse de la dernière version : `github.com/gmalfray/homing-tv/releases/latest/download/homing.apk`.
+3. Ouvrir Downloader et saisir le code **`6128668`**. Il mène toujours à la dernière version.
    Le téléchargement démarre tout seul.
 4. À la fin du téléchargement, choisir **Installer**, puis **Ouvrir**.
 5. Suivre l'assistant de [premier lancement](#premier-lancement-et-réglages), puis, pour remplacer l'accueil de la
