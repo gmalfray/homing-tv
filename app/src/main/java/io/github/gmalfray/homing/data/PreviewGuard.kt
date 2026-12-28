@@ -20,7 +20,7 @@ class PreviewGuard(private val file: File?, private val clock: () -> Long = Syst
     /** Mémoire disponible, seuil sous lequel Android se dit à court, et mémoire d'échange libre (null : inconnue), en Mo. */
     data class Memory(val availableMb: Long, val lowBelowMb: Long, val swapFreeMb: Long? = null)
 
-    /** Dernier manque critique signalé par Android. */
+    /** Dernière bande-annonce arrêtée faute de mémoire. */
     @Volatile private var shortSince: Long? = null
     @Volatile private var restMs = REST_MS
 
@@ -31,8 +31,15 @@ class PreviewGuard(private val file: File?, private val clock: () -> Long = Syst
     }
 
     /**
-     * Android manque de mémoire : plus de bande-annonce pendant [REST_MS], ou [LONG_REST_MS] si le manque revient peu
-     * après un premier. Les signaux reçus pendant un repos ne le prolongent pas : la bande-annonce est déjà arrêtée.
+     * La mémoire manque pour de bon ? Se lit sur la mémoire disponible, pas sur les alertes d'Android : il se dit au
+     * niveau critique dès qu'il a fermé des applications en arrière-plan, ce que chaque départ de vidéo peut causer.
+     * Les cinq coupures du 28/12/2026 sur la Freebox ont eu lieu avec 415 à 486 Mo disponibles pour un seuil de 144.
+     */
+    fun isShort(): Boolean = memory().run { availableMb < lowBelowMb + SHORT_MARGIN_MB }
+
+    /**
+     * Bande-annonce arrêtée faute de mémoire : pas d'autre pendant [REST_MS], ou [LONG_REST_MS] si le manque revient
+     * peu après un premier. Un appel pendant un repos ne le prolonge pas : la bande-annonce est déjà arrêtée.
      */
     @Synchronized
     fun ranShort() {
@@ -66,11 +73,15 @@ class PreviewGuard(private val file: File?, private val clock: () -> Long = Syst
         const val MAX_LINES = 60
 
         /**
-         * Repos après un manque de mémoire : relancer aussitôt une bande-annonce le provoquerait de nouveau. Court, car
-         * la box s'en remet en quelques secondes (Freebox, 28/12/2026) et l'accueil paraît en panne pendant ce temps.
+         * Repos après un vrai manque de mémoire : relancer aussitôt une bande-annonce le provoquerait de nouveau. Court,
+         * car la box s'en remet en quelques secondes (Freebox, 28/12/2026) et l'accueil paraît en panne pendant ce temps.
          */
-        const val REST_MS = 60_000L
-        const val LONG_REST_MS = 5 * 60_000L
+        const val REST_MS = 20_000L
+        const val LONG_REST_MS = 2 * 60_000L
+
+        /** Contrôle de la mémoire pendant une bande-annonce, et attente avant de réessayer quand elle manque. */
+        const val CHECK_MS = 2_000L
+        const val RETRY_MS = 5_000L
 
         /** Un manque aussi proche du précédent compte comme une rechute. */
         const val RELAPSE_MS = 10 * 60_000L
@@ -78,6 +89,9 @@ class PreviewGuard(private val file: File?, private val clock: () -> Long = Syst
         /** Place à garder au-dessus du seuil d'Android : lecteur YouTube (environ 150 Mo) et décodeur, ou décodeur seul. */
         private const val PLAYER_AND_VIDEO_MB = 200L
         private const val VIDEO_MB = 80L
+
+        /** On arrête un peu avant le seuil d'Android, sous lequel il ferme aussi des services utiles. */
+        private const val SHORT_MARGIN_MB = 40L
 
         internal fun Memory.hasRoom(playerReady: Boolean) =
             availableMb >= lowBelowMb + if (playerReady) VIDEO_MB else PLAYER_AND_VIDEO_MB
