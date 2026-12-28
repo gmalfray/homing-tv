@@ -17,10 +17,10 @@ J'ai créé Homing pour mes besoins personnels, et je le partage au cas où il s
 
 Il te faut une télé ou une box sous Android 8 ou plus récent, et un compte Plex.
 
-1. **Installe.** Sur la télé, ouvre l'app **Downloader** (gratuite, sur le Play Store) et saisis :
+1. **Installe.** Sur la télé, ouvre l'app **Downloader** (gratuite, sur le Play Store) et saisis ce code :
 
    ```
-   github.com/gmalfray/homing-tv/releases/latest/download/homing.apk
+   6128668
    ```
 
 2. **Relie Plex.** Ouvre Homing, puis tape le code affiché sur [plex.tv/link](https://plex.tv/link).
