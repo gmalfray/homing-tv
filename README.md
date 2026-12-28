@@ -13,10 +13,16 @@ J'ai créé Homing pour mes besoins personnels, et je le partage au cas où il s
 
 ![Le launcher Homing en écran d'accueil](docs/screenshots/launcher.jpg)
 
+## Ce qu'il te faut
+
+- **Obligatoire** : un appareil sous Android 8 ou plus récent, et un compte Plex qui a accès à un serveur, le tien ou celui d'un
+  proche.
+- **Pour télécharger** : un compte sur l'indexeur C411, le seul pris en charge, et un serveur Deluge. Sans eux, tu regardes
+  ta bibliothèque, mais rien ne se télécharge. L'écran Nouveautés, lui, demande C411.
+
 ## Démarrage rapide
 
-Il te faut un compte Plex et un appareil sous Android 8 ou plus récent : [une télé ou une box](#sur-la-télé), ou
-[un téléphone](#sur-un-téléphone).
+[Sur la télé](#sur-la-télé) ou [sur un téléphone](#sur-un-téléphone).
 
 ### Sur la télé
 
@@ -76,8 +82,6 @@ ordinateur ou une clé USB, voir [Installer Homing](docs/installation.md).
     <td width="50%"><img src="docs/screenshots/nouveautes.jpg" alt="Écran Nouveautés"></td>
   </tr>
 </table>
-
-Pour les téléchargements, il faut en plus un compte sur l'indexeur C411, le seul pris en charge, et un serveur Deluge.
 
 ## Pour aller plus loin
 
