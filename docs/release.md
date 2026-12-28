@@ -101,3 +101,15 @@ Le projet produit **un seul APK** : il contient l'application (`MainActivity`) e
 écran d'accueil, puisque le launcher déclare la catégorie `HOME`. C'est sans conséquence. Si un jour
 il faut l'éviter côté téléphone, on séparerait proprement avec des *build flavors* (un variant « tv »
 qui garde le launcher, un variant « phone » qui l'enlève), tout en gardant un seul code source.
+
+## Organisation du code
+
+| Dossier | Contenu |
+|---------|---------|
+| `data/plex` | Liaison du compte par code, découverte du serveur, client de l'API du serveur |
+| `data/indexer` | Client et analyseur Torznab |
+| `data/deluge` | Client JSON-RPC de l'interface web de Deluge |
+| `data/tmdb` | Client TMDb : nouveautés, notes, bandes-annonces |
+| `data/tracking` | Téléchargement auto : repérage d'épisode, filtre de langue, tâche périodique |
+| `data/RemoteConfigServer.kt` | Page de réglages servie sur le réseau local |
+| `ui` | Écrans Compose pensés pour la télécommande |
