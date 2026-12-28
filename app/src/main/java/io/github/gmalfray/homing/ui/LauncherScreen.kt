@@ -1,5 +1,6 @@
 package io.github.gmalfray.homing.ui
 
+import io.github.gmalfray.homing.data.PreviewGuard
 import io.github.gmalfray.homing.data.reported
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
@@ -344,6 +345,8 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
     var trailerRest by rememberSaveable { mutableStateOf(false) }
     // Lecteur YouTube déjà chargé (voir plus bas).
     var warmPlayer by remember { mutableStateOf(false) }
+    // Bande-annonce arrêtée faute de mémoire : changé pour la relancer dès que la place est revenue.
+    var trailerRetry by remember { mutableIntStateOf(0) }
     // Enchaînement : tour de rangée en cours (null dès que la télécommande sert), et pause avant la carte suivante
     // (null : on ne bouge pas).
     var tour by remember { mutableStateOf<RailTour?>(null) }
@@ -354,7 +357,7 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
     // Sans l'accès aux notifications, rien ne distingue les deux : la musique passe avant.
     fun otherMusic() = musicPlaying(context) &&
         (!nowPlaying.accessGranted || nowPlaying.info?.isPlaying == true || previewSoundEnd[0] == 0L || SystemClock.elapsedRealtime() - previewSoundEnd[0] > PREVIEW_SOUND_TAIL_MS)
-    LaunchedEffect(displayHero?.dedupKey, displayHero?.live?.streamUrl, autoTrailer) {
+    LaunchedEffect(displayHero?.dedupKey, displayHero?.live?.streamUrl, autoTrailer, trailerRetry) {
         preview = null
         if (trailerRest) return@LaunchedEffect
         val k = displayHero?.tmdbKind
@@ -377,12 +380,15 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
             delay(settings.previewDelayMs.toLong())
             val ready = ahead.await()
             if (ready is HeroPreview.Trailer && !otherMusic()) {
-                val room = app.previewGuard.hasRoom(warmPlayer)
-                withContext(Dispatchers.IO) {
-                    app.previewGuard.note("${if (room) "bande-annonce" else "bande-annonce refusée"} ${ready.key} (${displayHero?.title})")
+                suspend fun note(event: String) = withContext(Dispatchers.IO) {
+                    app.previewGuard.note("$event ${ready.key} (${displayHero?.title})")
                 }
-                // Mémoire trop juste : l'image fixe reste, et le lecteur est rendu, jusqu'à la prochaine touche.
-                if (!room) { stopTour(); trailerRest = true; return@LaunchedEffect }
+                // Mémoire trop juste : l'image fixe reste, et la bande-annonce part toute seule quand la place est là.
+                if (!app.previewGuard.hasRoom(warmPlayer)) {
+                    note("bande-annonce en attente")
+                    while (!app.previewGuard.hasRoom(warmPlayer)) delay(PreviewGuard.RETRY_MS)
+                }
+                note("bande-annonce")
             }
             // La musique en cours passe avant l'aperçu, qui peut la mettre en pause.
             if (!otherMusic()) preview = ready
@@ -516,25 +522,41 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
         if (trailersOn && !warmPlayer) delay(PLAYER_WARM_UP_MS)
         warmPlayer = trailersOn && (warmPlayer || app.previewGuard.hasRoom(playerReady = false))
     }
-    // Android manque de mémoire pendant une bande-annonce : on l'arrête et on rend son lecteur.
-    val dropTrailer by rememberUpdatedState {
-        app.previewGuard.ranShort()
-        if (warmPlayer || preview is HeroPreview.Trailer) {
-            val stopped = if (preview is HeroPreview.Trailer) "bande-annonce arrêtée" else "lecteur libéré"
-            stopTour()
-            if (soundFocused) focusRows()
-            preview = null
-            trailerRest = true
-            scope.launch(Dispatchers.IO) { app.previewGuard.note("$stopped, Android manque de mémoire") }
+    // Mémoire vraiment basse : on arrête la bande-annonce et on rend son lecteur. Elle reprendra quand la place sera là.
+    val dropTrailerIfShort by rememberUpdatedState {
+        val playing = preview is HeroPreview.Trailer
+        if (warmPlayer || playing) {
+            val short = app.previewGuard.isShort()
+            if (short) {
+                app.previewGuard.ranShort()
+                if (soundFocused) focusRows()
+                preview = null
+                warmPlayer = false
+                trailerRetry++
+            }
+            short
+        } else false
+    }
+    fun noteMemory(event: String) { scope.launch(Dispatchers.IO) { app.previewGuard.note(event) } }
+    LaunchedEffect(preview) {
+        while (preview is HeroPreview.Trailer) {
+            delay(PreviewGuard.CHECK_MS)
+            if (dropTrailerIfShort()) noteMemory("bande-annonce arrêtée, mémoire basse")
         }
+    }
+    // L'alerte d'Android ne fait que déclencher un contrôle immédiat : seule, elle ne prouve pas un manque.
+    val onMemoryAlert by rememberUpdatedState {
+        val playing = preview is HeroPreview.Trailer
+        if (dropTrailerIfShort()) noteMemory("${if (playing) "bande-annonce arrêtée" else "lecteur libéré"}, mémoire basse après une alerte d'Android")
+        else if (playing) noteMemory("alerte d'Android, la bande-annonce continue")
     }
     DisposableEffect(Unit) {
         val callbacks = object : ComponentCallbacks2 {
             override fun onTrimMemory(level: Int) {
-                if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) dropTrailer()
+                if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) onMemoryAlert()
             }
             override fun onConfigurationChanged(newConfig: Configuration) = Unit
-            @Deprecated("Remplacé par onTrimMemory") override fun onLowMemory() = dropTrailer()
+            @Deprecated("Remplacé par onTrimMemory") override fun onLowMemory() = onMemoryAlert()
         }
         app.registerComponentCallbacks(callbacks)
         onDispose { app.unregisterComponentCallbacks(callbacks) }

@@ -25,7 +25,19 @@ class PreviewGuardTest {
         assertFalse(guard(279).hasRoom(playerReady = true))
     }
 
-    @Test fun restsAfterAndroidRanShort() {
+    @Test fun keepsPlayingWhenAndroidAlertsWithMemoryLeft() {
+        // Freebox, 28/12/2026 : les cinq coupures de la journée, seuil de 144 Mo.
+        for (available in listOf(486L, 457L, 415L, 441L, 459L)) {
+            assertFalse(PreviewGuard(null, { 0L }) { Memory(available, 144, 54) }.isShort())
+        }
+    }
+
+    @Test fun stopsJustAboveAndroidThreshold() {
+        assertFalse(guard(240).isShort())
+        assertTrue(guard(239).isShort())
+    }
+
+    @Test fun restsAfterRunningShort() {
         var now = 1_000L
         val guard = PreviewGuard(null, { now }) { Memory(900, 200) }
         assertTrue(guard.hasRoom(playerReady = true))
