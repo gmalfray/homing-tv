@@ -138,6 +138,9 @@ class HomingApp : Application(), ImageLoaderFactory {
 
     /** Mémoire et trace des bandes-annonces de l'accueil. */
     val previewGuard by lazy { io.github.gmalfray.homing.data.PreviewGuard.create(this) }
+
+    /** Note dans la même trace les moments où l'accueil reste figé. */
+    val stallWatch by lazy { io.github.gmalfray.homing.data.StallWatch.ofMainThread { previewGuard.note(it) } }
     private val http by lazy {
         // Cache disque : les réponses cacheables (images, fiches TMDb) sont resservies sans réseau.
         // Dispatcher un peu plus large par hôte : la grille des Nouveautés charge ses fiches par rafales.
