@@ -1,7 +1,5 @@
 package io.github.gmalfray.homing.ui
 
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,11 +30,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import io.github.gmalfray.homing.Routes
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.HttpException
@@ -54,7 +50,6 @@ private const val BUTTON_MAX_AGE_MS = 5 * 60_000L
 @Composable
 fun WatchlistButton(title: WatchlistTitle, modifier: Modifier = Modifier) {
     val app = LocalApp.current
-    val context = LocalContext.current
     val list by app.watchlist.flow.collectAsStateWithLifecycle(initialValue = null)
     val saved = list.orEmpty().any(title::matches)
     var busy by remember { mutableStateOf(false) }
@@ -67,7 +62,7 @@ fun WatchlistButton(title: WatchlistTitle, modifier: Modifier = Modifier) {
             if (!busy) {
                 busy = true
                 app.scope.launch(Dispatchers.Main) {
-                    app.watchlist.set(title, wanted = !saved).onFailure { toast(context, it) }
+                    app.watchlist.set(title, wanted = !saved).onFailure { app.say(watchlistError(it)) }
                     busy = false
                 }
             }
@@ -76,9 +71,6 @@ fun WatchlistButton(title: WatchlistTitle, modifier: Modifier = Modifier) {
         active = saved,
     )
 }
-
-private fun toast(context: Context, error: Throwable) =
-    Toast.makeText(context, watchlistError(error), Toast.LENGTH_LONG).show()
 
 private fun watchlistError(error: Throwable): String =
     if (error is HttpException) {
@@ -95,7 +87,6 @@ fun WatchlistScreen(
     onOpen: (route: String) -> Unit,
 ) {
     val app = LocalApp.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // Null tant que la watchlist n'a jamais été lue : ne pas annoncer une liste vide avant de le savoir.
     val entries by app.watchlist.flow.collectAsStateWithLifecycle(initialValue = null)
@@ -123,7 +114,7 @@ fun WatchlistScreen(
         opening = scope.launch {
             val route = app.watchlistRoute(entry)
             if (route != null) onOpen(route)
-            else Toast.makeText(context, "Pas de fiche disponible pour ce titre.", Toast.LENGTH_LONG).show()
+            else app.say("Pas de fiche disponible pour ce titre.")
         }
     }
 
@@ -133,7 +124,7 @@ fun WatchlistScreen(
             onConfirm = {
                 removing = null
                 removedAt = entries.orEmpty().indexOfFirst { it.id == entry.id }.takeIf { it >= 0 }?.let { entry.id to it }
-                app.scope.launch(Dispatchers.Main) { app.watchlist.remove(entry).onFailure { toast(context, it) } }
+                app.scope.launch(Dispatchers.Main) { app.watchlist.remove(entry).onFailure { app.say(watchlistError(it)) } }
             },
             onClose = { removing = null },
         )

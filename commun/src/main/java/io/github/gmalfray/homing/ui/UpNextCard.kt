@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 
 /**
  * « Prochain épisode », en bas à droite : son image, son titre et deux boutons, posés sur la vidéo assombrie dans ce

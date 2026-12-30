@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,9 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,16 +63,12 @@ import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import coil.compose.AsyncImage
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.indexer.Release
 import io.github.gmalfray.homing.data.indexer.downloadsOf
@@ -85,8 +78,6 @@ import io.github.gmalfray.homing.data.watchlist.WatchlistTitle
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TmdbClient
 import io.github.gmalfray.homing.data.tmdb.TmdbEpisode
-import io.github.gmalfray.homing.data.tmdb.TmdbItem
-import io.github.gmalfray.homing.data.tmdb.TmdbReview
 import io.github.gmalfray.homing.data.tracking.TrackedShow
 import io.github.gmalfray.homing.data.tracking.episodeKey
 import io.github.gmalfray.homing.data.tracking.isFrenchDub
@@ -568,7 +559,6 @@ private val PlexItem.shuffles get() = (leafCount ?: 0) > 1
 @Composable
 private fun ShuffleButton(showKey: String, onShuffle: (episodeKey: String) -> Unit) {
     val app = LocalApp.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var looking by remember { mutableStateOf(false) }
     CircleActionButton(Icons.Default.Shuffle, "Épisode au hasard", {
@@ -576,7 +566,7 @@ private fun ShuffleButton(showKey: String, onShuffle: (episodeKey: String) -> Un
             looking = true
             val picked = runCatching { app.plex.randomEpisode(showKey) }.reported("Fiche · épisode au hasard").getOrNull()
             if (picked != null) onShuffle(picked.ratingKey)
-            else android.widget.Toast.makeText(context, "Plex ne répond pas pour le moment.", android.widget.Toast.LENGTH_SHORT).show()
+            else app.say("Plex ne répond pas pour le moment.")
             looking = false
         }
     })
@@ -707,7 +697,7 @@ private fun detailMetaLine(current: PlexItem): String = listOfNotNull(
 
 /** Hauteur de l'image d'en-tête sur téléphone. */
 @Composable
-private fun phoneHeroHeight() = LocalConfiguration.current.screenHeightDp.dp * 0.6f
+private fun phoneHeroHeight() = screenSize().height * 0.6f
 
 /** En-tête téléphone façon Plex : art plein écran en haut, fondu vers le bas, logo + méta + notes centrés. */
 @Composable

@@ -36,7 +36,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TmdbClient

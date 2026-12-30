@@ -530,21 +530,6 @@ private fun LiveTvCard(item: FbxLiveItem, onClick: () -> Unit, onFocus: () -> Un
 
 // --- Helpers rangées ---
 
-internal fun recentTitle(library: PlexDirectory): String = when (library.type) {
-    "movie" -> "Films"
-    "show" -> "Séries TV"
-    else -> library.title
-}
-
-internal fun interleave(a: List<TmdbItem>, b: List<TmdbItem>): List<TmdbItem> {
-    val out = ArrayList<TmdbItem>(a.size + b.size)
-    for (i in 0 until maxOf(a.size, b.size)) {
-        if (i < a.size) out.add(a[i])
-        if (i < b.size) out.add(b[i])
-    }
-    return out
-}
-
 internal sealed interface LaunchRow {
     /** Première carte de la rangée, telle qu'elle s'affiche dans le bandeau quand elle a le focus. */
     fun firstHero(settings: AppSettings, newsSource: String): HeroCard?

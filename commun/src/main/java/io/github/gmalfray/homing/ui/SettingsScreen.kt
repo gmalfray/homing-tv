@@ -1,6 +1,5 @@
 package io.github.gmalfray.homing.ui
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -44,7 +43,6 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -56,7 +54,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,10 +67,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -82,11 +77,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.gmalfray.homing.BuildConfig
-import io.github.gmalfray.homing.HomeRole
-import io.github.gmalfray.homing.imposedHome
 import io.github.gmalfray.homing.Routes
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.playback.IntroDb
@@ -622,7 +612,7 @@ private fun GroupHeader(text: String) {
 
 /** Carte arrondie qui regroupe des lignes de réglage. */
 @Composable
-private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.Surface), content = content)
 }
 
@@ -661,7 +651,7 @@ private fun SettingRow(icon: ImageVector, title: String, value: String, onClick:
 
 /** Ligne avec interrupteur (toute la ligne bascule). */
 @Composable
-private fun SettingToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onToggle: () -> Unit) {
+internal fun SettingToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -678,7 +668,7 @@ private fun SettingToggleRow(icon: ImageVector, title: String, subtitle: String,
 
 /** Bandeau d'état (vert si OK, rouge sinon) avec pastille. */
 @Composable
-private fun StatusBanner(ok: Boolean, title: String, subtitle: String? = null) {
+internal fun StatusBanner(ok: Boolean, title: String, subtitle: String? = null) {
     val accent = if (ok) Palette.Good else Palette.Danger
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = 0.12f))
@@ -706,7 +696,7 @@ private fun TestBanner(message: String) {
 
 /** Bouton pleine largeur, centré, avec icône. */
 @Composable
-private fun WideButton(text: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun WideButton(text: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
     val fg = if (enabled) Palette.Text else Palette.Muted.copy(alpha = 0.6f)
     Row(
         Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(Palette.Raised)
@@ -1113,169 +1103,9 @@ private fun DownloaderToggleRow(settings: AppSettings) {
     }
 }
 
-/** Launcher ou app seule : Homing comme écran d'accueil de la télé, tant qu'un autre peut prendre le relais. */
-@Composable
-private fun HomeRolePanel(settings: AppSettings) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val activity = LocalActivity.current
-    val role = remember { HomeRole(context.applicationContext) }
-    // Relu à chaque retour sur l'écran : le choix a pu changer dans les réglages d'Android.
-    var refresh by remember { mutableIntStateOf(0) }
-    var focused by remember { mutableStateOf(false) }
-    // La relecture peut remplacer l'interrupteur par un bouton : la sélection doit alors rester dans le panneau.
-    var keepFocus by remember { mutableStateOf(false) }
-    val controls = remember { FocusRequester() }
-    LifecycleResumeEffect(role) {
-        keepFocus = focused
-        refresh++
-        onPauseOrDispose { }
-    }
-    val offered = remember(refresh) { role.offered }
-    val current = remember(refresh) { role.current }
-    val others = remember(refresh) { role.others() }
-    val imposed = imposedHome(others)
-    // Homing passe devant l'accueil imposé, par le service qui écoute la touche Accueil.
-    val replacing = imposed != null && settings.homeOverride
-    val allowed = remember(refresh) { RemoteKeysService.connected }
-    // Nommé seulement quand il n'y a pas de doute sur l'écran d'accueil utilisé.
-    val next = imposed ?: others.singleOrNull()
-    var message by remember { mutableStateOf<String?>(null) }
-    // Le panneau entier reste visible : l'explication d'un refus s'affiche sous l'interrupteur.
-    val whole = remember { BringIntoViewRequester() }
-    LaunchedEffect(focused, refresh) {
-        withFrameNanos { }
-        if (keepFocus && !focused) runCatching { controls.requestFocus() }
-        keepFocus = false
-        if (!focused) return@LaunchedEffect
-        whole.bringIntoView()
-    }
-    // Réglages rouverts après le passage en app seule : on revient sur l'interrupteur qu'on vient de changer.
-    LaunchedEffect(Unit) {
-        if (!app.showHomeRole) return@LaunchedEffect
-        app.showHomeRole = false
-        // Après l'enveloppe, qui place d'abord la sélection en haut de l'écran.
-        repeat(5) { withFrameNanos { } }
-        runCatching { controls.requestFocus() }
-    }
-    Box(Modifier.bringIntoViewRequester(whole).onFocusChanged { focused = it.hasFocus }) {
-        Panel(
-            "Écran d'accueil",
-            when {
-                current -> "Homing est l'écran d'accueil de ta télé."
-                replacing && allowed -> "Homing est l'écran d'accueil de ta télé, à la place de ${imposed?.label}."
-                replacing -> "Il reste une étape : active « Homing : touches de la télécommande » dans les réglages d'Android, rubrique Accessibilité."
-                !offered || imposed != null -> next?.let { "L'écran d'accueil de ta télé est ${it.label}. Homing s'ouvre comme une app." } ?: "Homing s'ouvre comme une app."
-                else -> "Un autre écran d'accueil est utilisé. Choisis Homing pour le remplacer."
-            },
-            message,
-        ) {
-            Column(Modifier.focusRequester(controls).focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (imposed != null) {
-                    // Un seul bouton, dont le texte change : la sélection y reste.
-                    PillButton(if (replacing) "Revenir à ${imposed.label}" else "Remplacer ${imposed.label} par Homing", {
-                        if (!replacing) role.offer()
-                        scope.launch {
-                            app.settings.update { it.copy(homeOverride = !replacing) }
-                            refresh++
-                        }
-                    })
-                    if (replacing && !allowed) {
-                        PillButton("Ouvrir les réglages d'Android", {
-                            if (!role.openAccessibility()) message = "Ouvre les réglages d'Android depuis l'accueil de l'appareil."
-                        })
-                    }
-                } else {
-                    SettingToggle("Utiliser Homing comme écran d'accueil", offered, {
-                        message = when {
-                            !offered -> { role.offer(); null }
-                            role.withdrawFrom(activity) -> null
-                            else -> "Impossible pour l'instant : ta télé n'a pas d'autre écran d'accueil. Réactive d'abord celui d'origine."
-                        }
-                        refresh++
-                    })
-                }
-                if (imposed == null && offered && !current) {
-                    PillButton("Choisir l'écran d'accueil", {
-                        if (!role.openChooser()) message = "Appuie sur la touche Accueil de la télécommande, puis choisis Homing si la télé te le demande."
-                    })
-                }
-            }
-        }
-    }
-}
-
 private fun trackingService(s: AppSettings) =
     if (s.trackingUrl.isBlank()) "Service par défaut, nombre de séries limité. Le tien se branche depuis le téléphone."
     else "Ton service : ${s.trackingUrl.substringAfter("://")}"
-
-/** Version installée, recherche d'une plus récente et installation. */
-@Composable
-private fun UpdatePanel(settings: AppSettings) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    val state by app.updater.state.collectAsStateWithLifecycle()
-    val testBuild = app.apkInstaller.testBuild
-    val installable = state.release != null && !testBuild
-    var showing by remember { mutableStateOf(false) }
-    if (showing) UpdateDialog(onClose = { showing = false })
-    Panel(
-        "Version de Homing",
-        "Version ${BuildConfig.VERSION_NAME}. ${updateStatus(state, testBuild)}",
-        state.error,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Un seul bouton, dont le texte change : la sélection y reste.
-            PillButton(if (installable) "Voir la mise à jour" else "Rechercher une mise à jour", {
-                if (installable) showing = true
-                else if (!state.busy) app.scope.launch { app.updater.check(byUser = true) }
-            })
-            if (!testBuild) SettingToggle(
-                "Préparer les mises à jour automatiquement",
-                settings.autoUpdate,
-                {
-                    scope.launch {
-                        val on = app.settings.update { it.copy(autoUpdate = !it.autoUpdate) }.autoUpdate
-                        if (on) app.scope.launch { app.prepareUpdate() }
-                    }
-                },
-                subtitle = "Homing les cherche et les télécharge. Tu choisis quand les installer.",
-            )
-        }
-    }
-}
-
-/** Version téléphone de [UpdatePanel]. */
-@Composable
-private fun UpdateRows(settings: AppSettings) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    val state by app.updater.state.collectAsStateWithLifecycle()
-    val testBuild = app.apkInstaller.testBuild
-    val installable = state.release != null && !testBuild
-    StatusBanner(state.error == null, "Version ${BuildConfig.VERSION_NAME}", state.error ?: updateStatus(state, testBuild))
-    if (installable) {
-        Column(Modifier.padding(horizontal = 6.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ReleaseNotes(state.release?.notes.orEmpty(), lines = 2)
-            Text(installHint(app.apkInstaller.allowed), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-        }
-    }
-    WideButton(if (installable) installLabel(state) else "Rechercher une mise à jour", Icons.Default.SystemUpdateAlt, enabled = !state.busy) {
-        app.scope.launch { if (installable) app.updater.install() else app.updater.check(byUser = true) }
-    }
-    if (!testBuild) {
-        Spacer(Modifier.height(10.dp))
-        SettingsGroup {
-            SettingToggleRow(Icons.Default.CloudDownload, "Préparer les mises à jour", "Homing les cherche et les télécharge. Tu choisis quand les installer.", settings.autoUpdate) {
-                scope.launch {
-                    val on = app.settings.update { it.copy(autoUpdate = !it.autoUpdate) }.autoUpdate
-                    if (on) app.scope.launch { app.prepareUpdate() }
-                }
-            }
-        }
-    }
-}
 
 private fun trackingStatus(s: AppSettings) = when {
     s.plexAccountId.isBlank() -> "Compte Plex inconnu : relie Plex pour désigner le propriétaire"
@@ -1329,7 +1159,7 @@ internal fun EditField(label: String, value: String, secret: Boolean = false, ke
 }
 
 @Composable
-private fun Panel(title: String, status: String, result: String? = null, extra: List<String> = emptyList(), action: @Composable () -> Unit) {
+internal fun Panel(title: String, status: String, result: String? = null, extra: List<String> = emptyList(), action: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(Palette.Surface, RoundedCornerShape(18.dp)).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -22,13 +22,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.gmalfray.homing.HomingApp
-import io.github.gmalfray.homing.R
 
 /** Une balise ambre dans un ciel de nuit : c'est elle qui marque l'élément sélectionné. */
 object Palette {
@@ -60,19 +57,11 @@ object Palette {
     val Followed = Color(0xFF6FB7FF)
 }
 
-private fun bricolage(weight: Int) = Font(
-    R.font.bricolage_grotesque,
-    weight = FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
-)
+private fun bricolage(weight: Int) = homingFont("bricolage_grotesque", weight)
 
 val Display = FontFamily(bricolage(500), bricolage(700), bricolage(800))
 
-private fun dmSans(weight: Int) = Font(
-    R.font.dm_sans,
-    weight = FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
-)
+private fun dmSans(weight: Int) = homingFont("dm_sans", weight)
 
 /** Police de corps : DM Sans, lisible et moderne, qui se marie avec Bricolage des titres (résumés, libellés, listes). */
 val Body = FontFamily(dmSans(400), dmSans(500), dmSans(600), dmSans(700))

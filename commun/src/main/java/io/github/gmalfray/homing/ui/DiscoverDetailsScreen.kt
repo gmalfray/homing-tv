@@ -2,7 +2,6 @@ package io.github.gmalfray.homing.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.gmalfray.homing.data.reported
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -43,7 +41,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.deluge.Torrent
 import io.github.gmalfray.homing.data.indexer.Release
@@ -74,7 +70,6 @@ import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TmdbCastMember
 import io.github.gmalfray.homing.data.tmdb.TmdbClient
 import io.github.gmalfray.homing.data.tmdb.TmdbItem
-import io.github.gmalfray.homing.data.tmdb.TmdbReview
 import io.github.gmalfray.homing.data.tmdb.isoDate
 import io.github.gmalfray.homing.data.tracking.TrackedShow
 import io.github.gmalfray.homing.data.watchlist.WatchlistTitle

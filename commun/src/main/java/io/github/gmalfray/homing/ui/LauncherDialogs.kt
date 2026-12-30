@@ -184,7 +184,7 @@ internal fun RemoveFromWatchlistPanel(title: String, onConfirm: () -> Unit, onCl
 )
 
 /** OK est encore enfoncé quand un panneau s'ouvre par appui long : sa répétition ne doit pas valider. */
-internal fun Modifier.ignoreHeldOk() = onPreviewKeyEvent { it.nativeKeyEvent.repeatCount > 0 && it.key in OkKeys }
+internal fun Modifier.ignoreHeldOk() = onPreviewKeyEvent { it.held && it.key in OkKeys }
 
 private val OkKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 

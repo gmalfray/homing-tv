@@ -1,6 +1,5 @@
 package io.github.gmalfray.homing.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -79,7 +78,7 @@ internal fun IntroMarkingPanel(
     val main = remember { FocusRequester() }
     val intro = mark.intro
     val close by rememberUpdatedState(onClose)
-    BackHandler(onBack = onClose)
+    OnBack(onClose)
     // Le bouton principal de chaque étape est sélectionné : OK suffit pour avancer.
     LaunchedEffect(intro == null) { main.requestWhenReady() }
     LaunchedEffect(mark.sent) { if (mark.sent) { delay(SENT_MS); close() } }

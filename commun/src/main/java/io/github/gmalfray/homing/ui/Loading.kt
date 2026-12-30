@@ -39,10 +39,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -226,7 +224,7 @@ internal fun PlexDetailSkeleton(isPhone: Boolean, isShow: Boolean, hasSeasonTabs
 
 @Composable
 private fun PhoneDetailSkeleton(title: String?, logoUrl: String?) {
-    val heroHeight = LocalConfiguration.current.screenHeightDp.dp * 0.6f
+    val heroHeight = screenSize().height * 0.6f
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxWidth().height(heroHeight).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -254,8 +252,8 @@ internal fun Modifier.phoneArtwork(): Modifier = fillMaxWidth().height(phoneArtw
 /** Hauteur de cette image. */
 @Composable
 internal fun phoneArtworkHeight(): Dp {
-    val screen = LocalConfiguration.current
-    return minOf(screen.screenWidthDp * 9f / 16f, screen.screenHeightDp * 0.6f).dp
+    val screen = screenSize()
+    return minOf(screen.width * 9f / 16f, screen.height * 0.6f)
 }
 
 /** Squelette d'une fiche TMDb (Nouveautés, titres associés) : affiche à gauche, infos à droite. */

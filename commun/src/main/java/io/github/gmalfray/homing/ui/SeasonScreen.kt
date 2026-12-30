@@ -1,6 +1,5 @@
 package io.github.gmalfray.homing.ui
 
-import android.os.SystemClock
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,7 +114,7 @@ fun SeasonScreen(
             else -> Column(
                 Modifier.fillMaxSize().onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown || event.key != Key.DirectionUp) return@onPreviewKeyEvent false
-                    val now = SystemClock.uptimeMillis()
+                    val now = uptimeMs()
                     val twice = now - lastUpAt in 1..DOUBLE_PRESS_MS
                     lastUpAt = if (twice) 0L else now
                     if (twice) runCatching { filtersFocus.requestFocus() }

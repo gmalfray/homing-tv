@@ -2,7 +2,6 @@ package io.github.gmalfray.homing.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -383,7 +382,7 @@ fun LibraryScreen(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 if (e.key == Key.DirectionUp) {
-                    val now = SystemClock.uptimeMillis()
+                    val now = uptimeMs()
                     if (now - lastUpAt in 1..DOUBLE_PRESS_MS) {
                         lastUpAt = 0L
                         runCatching { filtersFocus.requestFocus() }

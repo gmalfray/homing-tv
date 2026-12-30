@@ -1,8 +1,5 @@
 package io.github.gmalfray.homing.ui
 
-import android.view.WindowManager
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +57,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.ImeAction
@@ -69,17 +65,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import io.github.gmalfray.homing.HomeRole
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.RemoteConfigServer
 import io.github.gmalfray.homing.data.SetupStep
 import io.github.gmalfray.homing.data.indexer.RecommendLanguage
 import io.github.gmalfray.homing.data.indexer.RecommendQuality
-import io.github.gmalfray.homing.data.media.RemoteKeysService
 import io.github.gmalfray.homing.data.playback.SubtitleMode
 import io.github.gmalfray.homing.data.plex.PlexResource
-import io.github.gmalfray.homing.imposedHome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -107,15 +99,10 @@ fun SetupScreen(settings: AppSettings, onDone: () -> Unit, onLeave: () -> Unit, 
         }
     }
     // Au doigt, le clavier réduit la page au lieu de la pousser : les boutons du bas restent atteignables.
-    val window = LocalActivity.current?.window
-    DisposableEffect(window) {
-        if (!isTv) window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        // Pousser la page est ce qu'Android fait ailleurs dans l'app. Remettre « non précisé » ne l'y ramènerait pas.
-        onDispose { if (!isTv) window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN) }
-    }
+    ShrinkForKeyboard(!isTv)
     val next = { go(step.next(isTv)) }
     val back = { step.previous(isTv)?.let { go(it) } ?: onLeave() }
-    BackHandler { back() }
+    OnBack { back() }
     LaunchedEffect(Unit) {
         app.firstContentReady.value = true
         // Posé par AppOnlyActivity, qui a pu rouvrir l'assistant : il ne concerne que les Réglages.
@@ -145,7 +132,7 @@ fun PlexLinkScreen(settings: AppSettings, onDone: () -> Unit) {
 /** Cadre commun : logo et progression en haut, contenu au milieu, boutons en bas. Le contenu défile s'il dépasse. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StepFrame(step: SetupStep?, actions: @Composable () -> Unit, content: @Composable () -> Unit) {
+internal fun StepFrame(step: SetupStep?, actions: @Composable () -> Unit, content: @Composable () -> Unit) {
     val isPhone = LocalIsPhone.current
     val padding = LocalScreenPadding.current
     Column(
@@ -177,19 +164,19 @@ private fun StepFrame(step: SetupStep?, actions: @Composable () -> Unit, content
 private fun Logo(size: Dp) = HomingLogo(Modifier.size(size))
 
 @Composable
-private fun StepTitle(text: String) = Text(text, style = MaterialTheme.typography.headlineMedium, color = Palette.Text)
+internal fun StepTitle(text: String) = Text(text, style = MaterialTheme.typography.headlineMedium, color = Palette.Text)
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+internal fun Note(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
 
 /** Le bouton qui fait avancer. Au doigt, sans sélection pour le montrer, son texte est en ambre. */
 @Composable
-private fun NextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+internal fun NextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
     PillButton(text, onClick, modifier, selected = LocalIsPhone.current)
 
 /** Sélection de départ d'une étape. Au doigt, rien n'est sélectionné. */
 @Composable
-private fun rememberFirstFocus(vararg keys: Any?): FocusRequester {
+internal fun rememberFirstFocus(vararg keys: Any?): FocusRequester {
     val focus = remember { FocusRequester() }
     val isPhone = LocalIsPhone.current
     LaunchedEffect(*keys) { if (!isPhone) focus.requestWhenReady() }
@@ -535,90 +522,8 @@ private fun <T> StepChoice(title: String, choices: List<T>, selected: T, label: 
     }
 }
 
-/** Homing en écran d'accueil ou en app, puis la ville de la météo. Le choix s'applique en continuant. */
 @Composable
-private fun HomeStep(settings: AppSettings, onNext: () -> Unit, onBack: () -> Unit) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val activity = LocalActivity.current
-    val role = remember { HomeRole(context.applicationContext) }
-    // Relu à chaque retour sur l'écran : l'autorisation a pu être donnée dans les réglages d'Android.
-    var refresh by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(role) {
-        refresh++
-        onPauseOrDispose { }
-    }
-    val others = remember(refresh) { role.others() }
-    val imposed = imposedHome(others)
-    val current = remember(refresh) { role.current }
-    val allowed = remember(refresh) { RemoteKeysService.connected }
-    var asHome by rememberSaveable { mutableStateOf(if (imposed != null) settings.homeOverride else role.offered) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var editCity by remember { mutableStateOf(false) }
-    val focus = rememberFirstFocus()
-    // La ville est seule au bout de sa ligne : sans ces chemins, Haut et Bas sauteraient la ville ou le bouton d'Android.
-    val city = remember { FocusRequester() }
-    val android = remember { FocusRequester() }
-    val androidButton = Modifier.focusRequester(android).focusProperties { down = city }
-    val needsAccess = asHome && imposed != null && !allowed
-    val needsChoice = others.isNotEmpty() && asHome && imposed == null && !current
-
-    fun apply() {
-        scope.launch {
-            if (asHome) role.offer()
-            if (imposed != null) app.settings.update { it.copy(homeOverride = asHome) }
-            else if (!asHome && role.offered) {
-                // Ouvert par le launcher, Homing doit se rouvrir dans une tâche neuve : il y reprend au récapitulatif.
-                val reopens = activity?.isTaskRoot == false
-                if (reopens) app.settings.update { it.copy(setupStep = SetupStep.SUMMARY) }
-                if (role.withdrawFrom(activity) && reopens) return@launch
-            }
-            onNext()
-        }
-    }
-
-    if (editCity) CityDialog(settings.weatherCity) { editCity = false }
-    StepFrame(SetupStep.HOME, actions = {
-        PillButton("Retour", onBack, Modifier.focusProperties { up = city })
-        NextButton("Continuer", { apply() }, Modifier.focusRequester(focus).focusProperties { up = city })
-    }) {
-        // Sans autre écran d'accueil sur l'appareil, il n'y a pas de choix à faire.
-        if (others.isEmpty()) StepTitle("Ton écran d'accueil")
-        else {
-            StepTitle("Veux-tu faire de Homing ton écran d'accueil ?")
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                HomeCard("Oui", "La touche Accueil de la télécommande ouvre Homing.", asHome, Modifier.weight(1f)) {
-                    asHome = true
-                    role.offer()
-                    refresh++
-                }
-                HomeCard("Non", "Homing reste une app, à ouvrir comme les autres.", !asHome, Modifier.weight(1f)) { asHome = false }
-            }
-            if (needsAccess) {
-                Note("Il reste une étape : active « Homing : touches de la télécommande » dans les réglages d'Android, rubrique Accessibilité.")
-                PillButton("Ouvrir les réglages d'Android", {
-                    if (!role.openAccessibility()) message = "Ouvre les réglages d'Android depuis l'accueil de l'appareil."
-                }, androidButton)
-            } else if (needsChoice) {
-                PillButton("Choisir l'écran d'accueil", {
-                    if (!role.openChooser()) message = "Appuie sur la touche Accueil de la télécommande, puis choisis Homing si la télé te le demande."
-                }, androidButton)
-            }
-            message?.let { Note(it) }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Ville de la météo", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Palette.Text)
-            PillButton(settings.weatherCity.ifBlank { "Choisir une ville" }, { editCity = true }, Modifier.focusRequester(city).focusProperties {
-                down = focus
-                if (needsAccess || needsChoice) up = android
-            })
-        }
-    }
-}
-
-@Composable
-private fun HomeCard(title: String, text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun HomeCard(title: String, text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     FocusBox(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(18.dp), focusedScale = 1.02f) { focused ->
         Row(
             Modifier.fillMaxWidth().background(if (focused) Palette.Raised else Palette.Surface).padding(22.dp),
@@ -639,7 +544,7 @@ private fun HomeCard(title: String, text: String, selected: Boolean, modifier: M
 
 /** Saisie de la ville, vérifiée avant d'être enregistrée. Vide : pas de météo. */
 @Composable
-private fun CityDialog(initial: String, onClose: () -> Unit) {
+internal fun CityDialog(initial: String, onClose: () -> Unit) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     var city by remember { mutableStateOf(initial) }
@@ -770,16 +675,3 @@ internal fun languageSummary(s: AppSettings): String = listOfNotNull(
     ).joinToString(" ").takeIf { s.indexerReady },
 ).joinToString(", ")
 
-/** Ce que fait vraiment la touche Accueil, et non ce qui a été demandé : une étape peut rester à faire dans Android. */
-@Composable
-private fun homeSummary(settings: AppSettings): Pair<Boolean, String> {
-    val context = LocalContext.current
-    val role = remember { HomeRole(context.applicationContext) }
-    val imposed = remember { imposedHome(role.others()) }
-    return when {
-        role.current || (imposed != null && settings.homeOverride && RemoteKeysService.connected) -> true to "La touche Accueil ouvre Homing"
-        imposed != null && settings.homeOverride -> false to "Active « Homing : touches de la télécommande » dans Accessibilité"
-        imposed != null || !role.offered -> true to "Homing s'ouvre comme une app"
-        else -> false to "Pas encore réglé : utilise « Choisir l'écran d'accueil » dans les Réglages"
-    }
-}

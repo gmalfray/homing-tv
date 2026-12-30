@@ -1,6 +1,5 @@
 package io.github.gmalfray.homing.ui
 
-import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -28,8 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -37,7 +34,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.roundToInt
 
 /** Joué une seule fois par process : l'ident ne se rejoue pas à chaque navigation. */
 internal var introConsumed by mutableStateOf(false)
@@ -133,7 +129,7 @@ fun BrandIntro(ready: StateFlow<Boolean>, afterSplash: Boolean, splashGone: Stat
         }
         Canvas(
             Modifier
-                .centerInWindow(LocalView.current.rootView)
+                .centerInWindow()
                 .size(128.dp) // Taille du logo dans splash_window.xml : l'animation part exactement de lui.
                 .graphicsLayer {
                     scaleX = exitScale.value
@@ -149,25 +145,6 @@ fun BrandIntro(ready: StateFlow<Boolean>, afterSplash: Boolean, splashGone: Stat
                 alpha = if (afterSplash) 1f else (t / 0.15f).coerceAtMost(1f),
                 festivity = day?.festivity,
                 hat = wish.value,
-            )
-        }
-    }
-}
-
-/**
- * Recentre sur la fenêtre entière un contenu déjà centré dans l'application : le logo de lancement ignore la barre
- * d'état et la barre de navigation, l'application peut s'arrêter à leurs bords.
- */
-private fun Modifier.centerInWindow(window: View) = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, placeable.height) {
-        val at = coordinates?.positionInWindow()
-        if (at == null || window.width == 0) {
-            placeable.place(0, 0)
-        } else {
-            placeable.place(
-                ((window.width - placeable.width) / 2f - at.x).roundToInt(),
-                ((window.height - placeable.height) / 2f - at.y).roundToInt(),
             )
         }
     }

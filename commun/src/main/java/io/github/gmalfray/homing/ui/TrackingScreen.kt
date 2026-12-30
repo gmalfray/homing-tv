@@ -1,6 +1,5 @@
 package io.github.gmalfray.homing.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +46,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import io.github.gmalfray.homing.HomingApp
 import io.github.gmalfray.homing.Routes
 import io.github.gmalfray.homing.data.AppSettings
@@ -90,7 +88,7 @@ fun TrackButton(trackKey: String, build: () -> TrackedShow, modifier: Modifier =
         CircleActionButton(
             Icons.Default.Bookmark,
             if (LocalIsPhone.current) shortTakenLabel(taken) else taken.label.orEmpty(),
-            { Toast.makeText(app, takenMessage(taken), Toast.LENGTH_LONG).show() },
+            { app.say(takenMessage(taken)) },
             modifier,
             dimmed = true,
         )
@@ -118,7 +116,7 @@ fun TrackButton(trackKey: String, build: () -> TrackedShow, modifier: Modifier =
                         own -> "Ton service en ligne est plein."
                         else -> "Le service par défaut est limité. Pour ajouter plus de titres, branche le tien dans les Réglages."
                     }
-                    withContext(Dispatchers.Main) { Toast.makeText(app, message, Toast.LENGTH_LONG).show() }
+                    withContext(Dispatchers.Main) { app.say(message) }
                 }
             }
         },
@@ -229,7 +227,7 @@ fun TrackingScreen(settings: AppSettings, scaffold: NavScaffoldFn, onOpenLibrary
 
     fun setHidden(hidden: Boolean) {
         scope.launch {
-            if (!app.sharedLists.setHidden(hidden)) Toast.makeText(app, "Le service en ligne ne répond pas. Rien n'a changé.", Toast.LENGTH_LONG).show()
+            if (!app.sharedLists.setHidden(hidden)) app.say("Le service en ligne ne répond pas. Rien n'a changé.")
         }
     }
 

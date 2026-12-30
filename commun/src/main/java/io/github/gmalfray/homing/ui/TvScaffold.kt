@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.core.animateFloatAsState
-import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -122,10 +121,10 @@ fun TvScaffold(
             if (!contentFocused && event.key in DirectionKeys && event.key != Key.DirectionLeft &&
                 runCatching { contentFocus.requestFocus() }.getOrDefault(false)
             ) return@onPreviewKeyEvent true
-            if (event.key != Key.DirectionLeft || event.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent false
+            if (event.key != Key.DirectionLeft || event.held) return@onPreviewKeyEvent false
             // Saisie en cours : Gauche déplace le curseur.
             if (view.onCheckIsTextEditor()) return@onPreviewKeyEvent false
-            val now = SystemClock.uptimeMillis()
+            val now = uptimeMs()
             if (now - lastLeftAt in 1..DOUBLE_PRESS_MS) {
                 lastLeftAt = 0L
                 beforeLeft?.let { runCatching { it.requestFocus() } }

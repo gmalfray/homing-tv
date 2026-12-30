@@ -81,7 +81,6 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.plex.PlexClient
 import io.github.gmalfray.homing.data.plex.PlexItem
@@ -888,10 +887,7 @@ internal fun BackdropImage(url: String?) {
     val lowEnd = LocalApp.current.lowEnd
     if (lowEnd) {
         if (url != null) {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val request = remember(url) {
-                coil.request.ImageRequest.Builder(context).data(url).size(960, 540).crossfade(false).build()
-            }
+            val request = rememberSmallImage(url)
             AsyncImage(
                 model = request,
                 contentDescription = null,
