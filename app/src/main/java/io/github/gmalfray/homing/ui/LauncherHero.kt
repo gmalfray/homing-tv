@@ -271,6 +271,7 @@ internal fun LauncherBackdrop(
             LaunchedEffect(preview, held) { if (!held) wanted = true }
             HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
             Box(Modifier.fillMaxHeight().fillMaxWidth(HERO_SIDE_PART).veil(HERO_SIDE_FADE))
+            Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(HERO_RIGHT_PART).veil(HERO_RIGHT_FADE))
             // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
             Box(Modifier.fillMaxWidth().fillMaxHeight(HERO_TOP_PART).veil(HERO_TOP_FADE))
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(HERO_BOTTOM_PART).veil(HERO_BOTTOM_FADE))
@@ -307,11 +308,15 @@ private fun Modifier.veil(fade: ImageBitmap): Modifier = drawBehind {
 
 // Chaque voile ne couvre que sa bande, pour ne pas repeindre le milieu de l'image pour rien.
 private const val HERO_SIDE_PART = 0.5f
+private const val HERO_RIGHT_PART = 0.16f
 private const val HERO_TOP_PART = 0.41f
 private const val HERO_BOTTOM_PART = 0.46f
 
 // La gauche de l'image passe sous le texte : elle y reste noire, et le milieu de l'image est clair.
 private val HERO_SIDE_FADE by lazy { fade(vertical = false) { 1f - smooth(0.4f, 0.98f, it) } }
+
+// Noir juste avant le bord droit : certaines vidéos y ont leur propre bande noire, d'une vingtaine de pixels.
+private val HERO_RIGHT_FADE by lazy { fade(vertical = false) { smooth(0.02f, 0.86f, it) } }
 
 // Noir jusqu'après la bande du haut des films en 2,39:1, pour la même raison qu'en bas. Sombre derrière l'heure.
 private val HERO_TOP_FADE by lazy {
