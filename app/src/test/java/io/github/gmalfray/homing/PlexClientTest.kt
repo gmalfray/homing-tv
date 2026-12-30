@@ -3,6 +3,7 @@ package io.github.gmalfray.homing
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.plex.PlexAuth
 import io.github.gmalfray.homing.data.plex.PlexClient
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -156,6 +157,55 @@ class PlexClientTest {
                 assertEquals("/identity", probe.path)
                 assertEquals("server-token", probe.getHeader("X-Plex-Token"))
             }
+        }
+    }
+
+    @Test
+    fun `une meme liste demandee coup sur coup ne part qu'une fois, et une ecriture l'oublie`() = runTest {
+        MockWebServer().use { server ->
+            val deck = """{"MediaContainer":{"Metadata":[{"ratingKey":"1","type":"movie","title":"A"}]}}"""
+            repeat(3) { server.enqueue(MockResponse().setBody(deck)) }
+            val s = settings(server)
+            var now = 1_000_000L
+            val client = PlexClient(OkHttpClient(), { now }) { s }
+            client.onDeck()
+            client.onDeck()
+            assertEquals("gardée quelques secondes", 1, server.requestCount)
+            client.markWatched("1")
+            client.onDeck()
+            assertEquals("un « vu » change la rangée : elle est redemandée", 3, server.requestCount)
+            server.enqueue(MockResponse().setBody(deck))
+            now += PlexClient.LIST_MEMO_MS
+            client.onDeck()
+            assertEquals("passé le délai, elle est redemandée", 4, server.requestCount)
+        }
+    }
+
+    @Test
+    fun `deux demandes identiques en meme temps n'en font qu'une`() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"MediaContainer":{"Metadata":[]}}""").setBodyDelay(200, java.util.concurrent.TimeUnit.MILLISECONDS))
+            val s = settings(server)
+            val client = PlexClient(OkHttpClient()) { s }
+            kotlinx.coroutines.coroutineScope {
+                val a = async(kotlinx.coroutines.Dispatchers.IO) { client.onDeck() }
+                val b = async(kotlinx.coroutines.Dispatchers.IO) { client.onDeck() }
+                a.await(); b.await()
+            }
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
+    fun `une fiche est toujours redemandee, sa progression doit etre celle du moment`() = runTest {
+        MockWebServer().use { server ->
+            val item = """{"MediaContainer":{"Metadata":[{"ratingKey":"5","type":"movie","title":"A"}]}}"""
+            repeat(2) { server.enqueue(MockResponse().setBody(item)) }
+            val s = settings(server)
+            val client = PlexClient(OkHttpClient()) { s }
+            client.metadata("5")
+            client.metadata("5")
+            assertEquals(2, server.requestCount)
         }
     }
 }

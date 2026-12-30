@@ -90,6 +90,10 @@ class HomingApp : Application(), ImageLoaderFactory {
         /** Journalise chaque requête réseau (hôte, durée, cache) sous le tag HomingNet. Diagnostic. */
         const val NET_LOG = false
 
+        /** Relevé de Deluge pendant qu'un téléchargement avance, et le reste du temps. */
+        const val DOWNLOADS_BUSY_MS = 3_000L
+        const val DOWNLOADS_IDLE_MS = 20_000L
+
         /** Cache disque des images : de quoi garder affiches et fonds de toute une bibliothèque. */
         const val IMAGE_DISK_CACHE_BYTES = 150L * 1024 * 1024
 
@@ -102,6 +106,8 @@ class HomingApp : Application(), ImageLoaderFactory {
 
     /** Adresse du serveur Plex et ses bibliothèques, telles que lues la dernière fois par l'app. */
     var knownLibraries: Pair<String, List<io.github.gmalfray.homing.data.plex.PlexDirectory>>? = null
+    /** Heure de la dernière liste lue : chaque ouverture depuis le launcher reconstruit l'app, sans la redemander. */
+    @Volatile var knownLibrariesAt = 0L
 
     /**
      * Appareil d'entrée de gamme (Android le déclare « low RAM », comme le Mi TV Stick : 1 Go, GPU Mali-450).
@@ -171,7 +177,7 @@ class HomingApp : Application(), ImageLoaderFactory {
             val t0 = System.nanoTime()
             val resp = chain.proceed(req)
             val ms = (System.nanoTime() - t0) / 1_000_000
-            android.util.Log.i("HomingNet", "${req.url.host} ${ms}ms ${req.url.encodedPath} cache=${resp.cacheResponse != null}")
+            android.util.Log.i("HomingNet", "${req.url.host} ${ms}ms ${req.url.encodedPath}?${req.url.encodedQuery.orEmpty().replace(Regex("(api_key|apikey|X-Plex-Token|token)=[^&]*"), "")} cache=${resp.cacheResponse != null} net=${resp.networkResponse != null} code=${resp.code}")
             resp
         }
         builder.build()
@@ -403,12 +409,17 @@ class HomingApp : Application(), ImageLoaderFactory {
         settings.current().takeIf { it.delugeReady }?.let { emit(knownDownloads.of(it.delugeUrl)) }
         while (true) {
             val s = settings.current()
+            val seen = deluge.changes.value
             if (s.delugeReady) {
                 runCatching { deluge.torrents() }.reported("Deluge · état des téléchargements")
                     .onSuccess { knownDownloads.save(s.delugeUrl, it) }
             }
-            emit(if (s.delugeReady) knownDownloads.of(s.delugeUrl) else emptyList())
-            delay(3000)
+            val list = if (s.delugeReady) knownDownloads.of(s.delugeUrl) else emptyList()
+            emit(list)
+            // Vite tant qu'un téléchargement avance (barre de progression), lentement sinon. Un ajout ou une
+            // pause faits depuis l'app relisent aussitôt.
+            val wait = if (list.any { it.isMoving }) DOWNLOADS_BUSY_MS else DOWNLOADS_IDLE_MS
+            withTimeoutOrNull(wait) { deluge.changes.first { it != seen } }
         }
     }.distinctUntilChanged().shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 

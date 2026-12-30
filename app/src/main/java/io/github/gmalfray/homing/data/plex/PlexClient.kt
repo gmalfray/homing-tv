@@ -12,6 +12,7 @@ import io.github.gmalfray.homing.data.RecentMap
 import io.github.gmalfray.homing.data.text
 import java.util.UUID
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -19,7 +20,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-class PlexClient(private val http: OkHttpClient, private val settings: suspend () -> AppSettings) {
+class PlexClient(
+    private val http: OkHttpClient,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val settings: suspend () -> AppSettings,
+) {
 
     // Résultats de recherche gardés pour la session : les Nouveautés interrogent la bibliothèque pour
     // chaque titre, souvent les mêmes d'une plateforme à l'autre.
@@ -37,10 +42,52 @@ class PlexClient(private val http: OkHttpClient, private val settings: suspend (
         return builder.build()
     }
 
-    private suspend fun get(path: String, params: Map<String, String> = emptyMap()): MediaContainer {
+    // Réponses de liste gardées quelques secondes, et demandes identiques en cours partagées : le launcher, l'app et
+    // plusieurs écrans ouverts coup sur coup demandent souvent la même chose (rangées, nombre de titres d'une
+    // bibliothèque). Toute écriture vers Plex (vu, progression, pistes) les oublie. Les fiches n'y passent pas :
+    // leur progression doit être celle du moment.
+    private val memo = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, MediaContainer>>()
+    private val pending = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<MediaContainer>>()
+
+    private fun forgetLists() = memo.clear()
+
+    private suspend fun get(path: String, params: Map<String, String> = emptyMap(), keep: Boolean = !path.startsWith("/library/metadata/")): MediaContainer {
         val s = settings()
         check(s.plexReady) { "Serveur Plex non configuré" }
-        val request = Request.Builder().url(url(s, path, params)).plexHeaders(s.clientId, s.plexServerToken).build()
+        val address = url(s, path, params)
+        val key = s.plexServerToken.hashCode().toString() + " " + address
+        if (keep) memo[key]?.takeIf { now() - it.first < LIST_MEMO_MS }?.let { return it.second }
+        val mine = kotlinx.coroutines.CompletableDeferred<MediaContainer>()
+        val running = pending.putIfAbsent(key, mine)
+        if (running != null) {
+            try {
+                return running.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // C'est l'autre demande qui a été annulée, pas celle-ci : on la refait.
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                return get(path, params, keep)
+            }
+        }
+        try {
+            val container = fetch(s, address)
+            if (keep) {
+                // Les réponses périmées ne restent pas en mémoire : une page de bibliothèque peut être grosse.
+                val at = now()
+                memo.entries.removeIf { at - it.value.first >= LIST_MEMO_MS }
+                memo[key] = at to container
+            }
+            mine.complete(container)
+            return container
+        } catch (e: Throwable) {
+            mine.completeExceptionally(e)
+            throw e
+        } finally {
+            pending.remove(key, mine)
+        }
+    }
+
+    private suspend fun fetch(s: AppSettings, address: HttpUrl): MediaContainer {
+        val request = Request.Builder().url(address).plexHeaders(s.clientId, s.plexServerToken).build()
         val body = http.text(request)
         // Décodage hors du thread appelant (souvent le Main) : les conteneurs de bibliothèque sont gros.
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -52,6 +99,7 @@ class PlexClient(private val http: OkHttpClient, private val settings: suspend (
     }
 
     private suspend fun ping(path: String, params: Map<String, String>) {
+        forgetLists()
         val s = settings()
         val request = Request.Builder().url(url(s, path, params)).plexHeaders(s.clientId, s.plexServerToken).build()
         http.text(request)
@@ -134,6 +182,7 @@ class PlexClient(private val http: OkHttpClient, private val settings: suspend (
         size: Int,
         sort: String = "titleSort",
         filters: Map<String, String> = emptyMap(),
+        keep: Boolean = true,
     ): Pair<List<PlexItem>, Int> {
         val container = get(
             "/library/sections/${section.key}/all",
@@ -146,6 +195,7 @@ class PlexClient(private val http: OkHttpClient, private val settings: suspend (
                 put("X-Plex-Container-Size", size.toString())
                 putAll(filters)
             },
+            keep,
         )
         return container.metadata to (container.totalSize ?: container.metadata.size)
     }
@@ -158,7 +208,7 @@ class PlexClient(private val http: OkHttpClient, private val settings: suspend (
         val light = mapOf("excludeFields" to "summary,tagline", "excludeElements" to "Media,Genre,Role,Director,Writer,Country,Collection")
         val titles = mutableListOf<PlexItem>()
         do {
-            val (page, total) = libraryPage(section, titles.size, TITLES_PAGE, filters = light)
+            val (page, total) = libraryPage(section, titles.size, TITLES_PAGE, filters = light, keep = false)
             // Les serveurs qui ignorent ces exclusions renvoient tout : on allège aussi de notre côté.
             page.mapTo(titles) { it.copy(summary = null, tagline = null, media = emptyList(), genres = emptyList(), roles = emptyList(), directors = emptyList()) }
         } while (page.isNotEmpty() && titles.size < total)
@@ -228,6 +278,7 @@ class PlexClient(private val http: OkHttpClient, private val settings: suspend (
      * aussi de la rangée, mais en effaçant la progression.
      */
     suspend fun removeFromContinueWatching(ratingKey: String) {
+        forgetLists()
         val s = settings()
         check(s.plexReady) { "Serveur Plex non configuré" }
         val request = Request.Builder()
@@ -258,6 +309,7 @@ class PlexClient(private val http: OkHttpClient, private val settings: suspend (
             else if (text != texts.firstOrNull { it.selected }) put("subtitleStreamID", (text?.id ?: 0).toString())
         }
         if (params.isEmpty()) return
+        forgetLists()
         val request = Request.Builder()
             .url(url(s, "/library/parts/${part.id}", params + ("allParts" to "1")))
             .plexHeaders(s.clientId, s.plexServerToken)
@@ -328,6 +380,8 @@ class PlexClient(private val http: OkHttpClient, private val settings: suspend (
     companion object {
         /** Titres demandés par requête pour parcourir une bibliothèque entière. */
         private const val TITLES_PAGE = 300
+        /** Durée pendant laquelle une même liste n'est pas redemandée à Plex. */
+        internal const val LIST_MEMO_MS = 30_000L
 
         /** Image redimensionnée par le serveur : inutile de charger une affiche 4K pour une vignette. */
         fun imageUrl(s: AppSettings, path: String?, width: Int, height: Int): String? {

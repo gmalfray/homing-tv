@@ -144,9 +144,18 @@ internal fun takenMessage(taken: Taken): String =
 private val awaitedLines = mutableStateMapOf<String, String?>()
 
 /** Lit la fiche TMDb de chaque série : une date de sortie se décale souvent. */
+/** Heure de la dernière lecture de chaque ligne « épisode attendu » : un retour sur l'écran ne les redemande pas. */
+private val awaitedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+/** Une date de diffusion bouge rarement : la ligne est relue au plus toutes les 30 minutes. */
+private const val AWAITED_FRESH_MS = 30 * 60_000L
+
 private suspend fun loadAwaited(app: HomingApp, entries: List<SeriesEntry>) = coroutineScope {
+    val now = System.currentTimeMillis()
     entries.forEach { entry ->
         val id = awaitedId(entry) ?: return@forEach
+        if (entry.key in awaitedLines && now - (awaitedAt[entry.key] ?: 0L) < AWAITED_FRESH_MS) return@forEach
+        awaitedAt[entry.key] = now
         launch {
             val item = runCatching { app.tmdb.detail(MediaKind.TV, id, fresh = true) }.reported("Téléchargement auto · épisode attendu").getOrNull()
                 ?: app.tmdb.cachedDetail(MediaKind.TV, id)
@@ -199,14 +208,14 @@ fun TrackingScreen(settings: AppSettings, scaffold: NavScaffoldFn, onOpenLibrary
     // Ligne à sélectionner après un retrait : la sélection était sur la ligne disparue.
     var refocus by remember { mutableStateOf<String?>(null) }
 
-    suspend fun reload() { entries = app.trackingRepo.entries() }
+    suspend fun reload(fresh: Boolean = false) { entries = app.trackingRepo.entries(fresh) }
 
     fun unfollow(key: String) {
         val keys = entries.orEmpty().map { it.key }
         val index = keys.indexOf(key)
         scope.launch {
             app.trackingRepo.unfollow(key)
-            reload()
+            reload(fresh = true)
             if (entries.orEmpty().none { it.key == key }) refocus = keys.getOrNull(index + 1) ?: keys.getOrNull(index - 1)
         }
     }
@@ -216,7 +225,7 @@ fun TrackingScreen(settings: AppSettings, scaffold: NavScaffoldFn, onOpenLibrary
     // Un film téléchargé depuis le dernier contrôle quitte la liste sans attendre le suivant.
     LaunchedEffect(Unit) { if (app.tracker.removeDownloaded()) reload() }
 
-    LaunchedEffect(Unit) { app.sharedLists.refresh() }
+    LaunchedEffect(Unit) { app.sharedLists.refresh(fresh = false) }
 
     fun setHidden(hidden: Boolean) {
         scope.launch {
@@ -236,7 +245,7 @@ fun TrackingScreen(settings: AppSettings, scaffold: NavScaffoldFn, onOpenLibrary
             val outcome = runCatching { app.tracker.checkAll() }.getOrElse { ShowTracker.Outcome(failures = 1, cause = it) }
             notice = checkSummary(outcome)
             noticeIsError = outcome.failures > 0
-            reload()
+            reload(fresh = true)
             checking = false
         }
     }

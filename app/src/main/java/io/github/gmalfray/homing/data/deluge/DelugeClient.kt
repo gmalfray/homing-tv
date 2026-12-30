@@ -7,6 +7,7 @@ import io.github.gmalfray.homing.data.call
 import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -65,7 +66,12 @@ data class Torrent(
     val wasComplete: Boolean = false,
 ) {
     val isComplete get() = progress >= 100f
+
+    /** En train de bouger : téléchargement, vérification ou déplacement des fichiers. */
+    val isMoving get() = !isComplete && state in MOVING_STATES
 }
+
+private val MOVING_STATES = setOf("Downloading", "Checking", "Allocating", "Moving")
 
 open class DelugeException(message: String) : IOException(message)
 
@@ -84,6 +90,10 @@ private fun refusal(message: String): DelugeException {
 
 /** Client de l'API JSON-RPC de l'interface web de Deluge (point d'entrée /json). */
 class DelugeClient(baseHttp: OkHttpClient, private val settings: suspend () -> AppSettings) {
+
+    /** Augmente à chaque ajout, pause, reprise ou retrait : l'état partagé des téléchargements se relit aussitôt. */
+    val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private fun changed() = changes.update { it + 1 }
 
     private val cookies = mutableMapOf<String, List<Cookie>>()
     private val nextId = AtomicInteger(1)
@@ -183,6 +193,7 @@ class DelugeClient(baseHttp: OkHttpClient, private val settings: suspend () -> A
                 add(options)
             },
         )
+        changed()
         return (result as? JsonPrimitive)?.takeIf { it.isString }?.content
             ?: throw DelugeException("Deluge n'a pas ajouté le torrent (déjà présent ?)")
     }
@@ -235,20 +246,24 @@ class DelugeClient(baseHttp: OkHttpClient, private val settings: suspend () -> A
     /** Met en pause un torrent. */
     suspend fun pause(id: String) {
         authed("core.pause_torrent", buildJsonArray { add(buildJsonArray { add(JsonPrimitive(id)) }) })
+        changed()
     }
 
     /** Relance un torrent en pause. */
     suspend fun resume(id: String) {
         authed("core.resume_torrent", buildJsonArray { add(buildJsonArray { add(JsonPrimitive(id)) }) })
+        changed()
     }
 
     /** Force une revérification des données déjà téléchargées. */
     suspend fun recheck(id: String) {
         authed("core.force_recheck", buildJsonArray { add(buildJsonArray { add(JsonPrimitive(id)) }) })
+        changed()
     }
 
     /** Retire un torrent de Deluge. [withData] efface aussi les fichiers sur la seedbox. */
     suspend fun remove(id: String, withData: Boolean) {
         authed("core.remove_torrent", buildJsonArray { add(JsonPrimitive(id)); add(JsonPrimitive(withData)) })
+        changed()
     }
 }

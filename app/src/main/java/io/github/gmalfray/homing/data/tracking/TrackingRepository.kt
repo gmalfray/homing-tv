@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.withLock
+
+/** Durée pendant laquelle la liste du service n'est pas redemandée. */
+private const val LIST_MEMO_MS = 30_000L
 
 /**
  * Une série ou un film tel qu'affiché dans l'écran Téléchargements auto, qu'elle vienne du magasin local ou du service central.
@@ -38,6 +42,7 @@ class TrackingRepository(
     private val store: TrackingStore,
     private val api: TrackingApi,
     private val shared: SharedLists,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** Reflet local des séries suivies par cet appareil (pour la réactivité de la bascule « Téléchargement auto »). */
     val localFlow get() = store.flow
@@ -52,8 +57,25 @@ class TrackingRepository(
 
     private fun source(s: AppSettings) = "${s.trackingService}|${s.trackingAccount}"
 
-    private suspend fun remoteList(s: AppSettings): List<RemoteShow> =
-        api.list(s).also { list -> remote.value = source(s) to list.map { it.key }.toSet() }
+    // Liste du service gardée quelques secondes, et une seule demande à la fois : le launcher, l'app et l'écran des
+    // Téléchargements auto la demandent souvent coup sur coup.
+    private val listLock = kotlinx.coroutines.sync.Mutex()
+    @Volatile private var listMemo: Triple<String, Long, List<RemoteShow>>? = null
+
+    private suspend fun remoteList(s: AppSettings, fresh: Boolean = false): List<RemoteShow> = listLock.withLock {
+        val from = source(s)
+        listMemo?.takeIf { !fresh && it.first == from && now() - it.second < LIST_MEMO_MS }?.let { return@withLock it.third }
+        api.list(s).also { list ->
+            listMemo = Triple(from, now(), list)
+            remote.value = from to list.map { it.key }.toSet()
+        }
+    }
+
+    /** Une écriture vers le service rend la liste gardée caduque. */
+    fun forgetList() { listMemo = null }
+
+    /** Liste brute du service, gardée quelques secondes (voir [remoteList]). */
+    suspend fun serviceList(s: AppSettings): List<RemoteShow> = remoteList(s)
 
     private fun updateRemote(s: AppSettings, change: (Set<String>) -> Set<String>) =
         remote.update { if (it?.first == source(s)) it.first to change(it.second) else it }
@@ -63,12 +85,12 @@ class TrackingRepository(
         private set
 
     /** Liste à afficher dans Téléchargements auto : partagée si le service est prêt, locale sinon (ou en cas d'échec réseau). */
-    suspend fun entries(): List<SeriesEntry> = loadEntries().also { lastEntries = it }
+    suspend fun entries(fresh: Boolean = false): List<SeriesEntry> = loadEntries(fresh).also { lastEntries = it }
 
-    private suspend fun loadEntries(): List<SeriesEntry> {
+    private suspend fun loadEntries(fresh: Boolean): List<SeriesEntry> {
         val s = settings.current()
         if (!s.trackingReady) return store.current().map { it.toEntry() }
-        return runCatching { remoteList(s) }.reported("Téléchargement auto · liste")
+        return runCatching { remoteList(s, fresh) }.reported("Téléchargement auto · liste")
             .map { list -> list.map { it.toEntry(s) } }
             .getOrElse { store.current().map { it.toEntry() } }
     }
@@ -141,6 +163,7 @@ class TrackingRepository(
 
     /** Envoie un titre au service, avec ce que cet appareil en sait déjà s'il n'attend pas de ligne de base. */
     private suspend fun share(s: AppSettings, show: TrackedShow) {
+        forgetList()
         api.follow(s, show)
         if (!show.baselinePending) api.reportState(s, show.key, show.known, false, message = show.lastMessage)
         markShared(show, s)
@@ -152,6 +175,7 @@ class TrackingRepository(
     }
 
     suspend fun unfollow(key: String) {
+        forgetList()
         store.remove(key)
         val s = settings.current()
         if (s.trackingReady) runCatching { api.unfollow(s, key) }.reported("Téléchargement auto · ne plus suivre").onSuccess {
