@@ -47,6 +47,7 @@ import io.github.gmalfray.homing.ui.Palette
 import io.github.gmalfray.homing.ui.WindowFrame
 import io.github.gmalfray.homing.ui.WithFestiveDay
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
 import java.io.File
 import java.io.RandomAccessFile
@@ -65,7 +66,7 @@ fun main() {
     app.start()
     SingletonImageLoader.setSafe { imageLoader(it, app) }
     application {
-        val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = DpSize(1280.dp, 800.dp))
+        val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize())
         val frame = remember { WindowFrame(state) }
         val back = remember { BackStack() }
         val icon = remember {
@@ -86,7 +87,7 @@ fun main() {
                 }
             },
         ) {
-            remember { window.minimumSize = Dimension(420, 560); frame.window = window }
+            remember { window.minimumSize = Dimension(420, 480); frame.window = window }
             CompositionLocalProvider(
                 LocalApp provides app,
                 LocalBackStack provides back,
@@ -105,6 +106,12 @@ fun main() {
             }
         }
     }
+}
+
+/** Taille de départ, réduite sur un petit écran : la barre de titre doit rester visible. */
+private fun startSize(): DpSize {
+    val room = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    return DpSize(minOf(1280, room.width).dp, minOf(800, room.height).dp)
 }
 
 /** Message bref, effacé tout seul. */
