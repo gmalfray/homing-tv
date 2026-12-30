@@ -61,6 +61,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,7 @@ import io.github.gmalfray.homing.data.tmdb.TmdbClient
 import io.github.gmalfray.homing.data.tmdb.TmdbItem
 import io.github.gmalfray.homing.formatDuration
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -92,6 +94,12 @@ private const val HERO_TEXT_WIDTH = 0.48f
 
 /** Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : son bas s'arrête au-dessus des vignettes. */
 private const val HERO_IMAGE_WIDTH = 0.625f
+
+/**
+ * Part de la hauteur de l'image poussée au-dessus de l'écran : YouTube y écrit le titre de la vidéo et le nom de la
+ * chaîne pendant les premières secondes, et rien ne permet de les enlever.
+ */
+private const val HERO_IMAGE_LIFT = 0.095f
 
 /** Ce que montre le bandeau : la carte et son logo-titre, changés ensemble. */
 internal data class HeroShown(val card: HeroCard, val logoUrl: String?)
@@ -217,7 +225,7 @@ internal fun LauncherBackdrop(
 ) {
     val night = TvPalette.Background
     Box(Modifier.fillMaxSize().background(night), contentAlignment = Alignment.TopEnd) {
-        Box(Modifier.fillMaxWidth(HERO_IMAGE_WIDTH).aspectRatio(16f / 9f)) {
+        Box(Modifier.fillMaxWidth(HERO_IMAGE_WIDTH).aspectRatio(16f / 9f).lifted(HERO_IMAGE_LIFT)) {
             // Le direct se voit à travers la fenêtre, derrière tout le reste : l'image le couvre jusqu'à ce qu'il arrive.
             // Quand on le quitte, il reste, muet, le temps que l'image revienne en fondu.
             val live = (preview as? HeroPreview.Live)?.takeUnless { held }
@@ -255,11 +263,17 @@ internal fun LauncherBackdrop(
             HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to night, 0.12f to night.copy(alpha = 0.8f), 0.36f to Color.Transparent)))
             // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to night.copy(alpha = 0.9f), 0.2f to night.copy(alpha = 0.8f), 0.42f to Color.Transparent, 0.8f to Color.Transparent, 1f to night)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to night.copy(alpha = 0.9f), 0.29f to night.copy(alpha = 0.8f), 0.5f to Color.Transparent, 0.8f to Color.Transparent, 1f to night)))
             // La dernière ligne du dégradé laissait passer un filet clair.
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(night))
         }
     }
+}
+
+/** Remonte l'élément de [part] de sa hauteur, sans changer sa taille. */
+private fun Modifier.lifted(part: Float) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) { placeable.place(0, -(placeable.height * part).roundToInt()) }
 }
 
 /** Image de fond en plein écran, sous un voile sombre : elle passe derrière tout l'écran de recherche. */
