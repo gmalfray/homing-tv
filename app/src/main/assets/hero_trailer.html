@@ -17,7 +17,7 @@
      1080p) : 1080p jusqu'a 1440, de la 4K a partir de 1680. L'image n'y gagne rien, et la box manque de memoire au
      point de fermer d'autres applications. */
   #player { position: fixed; left: -39.3617%; top: -39.3617%; width: 178.7234%; height: 178.7234%; opacity: 0;
-            transition: opacity 400ms ease; transform: scale(0.559524); transform-origin: center center; pointer-events: none; }
+            transition: opacity 400ms ease; transform: scale(calc(0.559524 * var(--zoom, 1))); transform-origin: center center; pointer-events: none; }
   #player.ready { opacity: 1; }
 </style>
 </head>
@@ -213,9 +213,16 @@
     var el = document.getElementById('player');
     el.style.transition = 'none';
     show(false);
+    el.style.removeProperty('--zoom');
     void el.offsetWidth;
     el.style.transition = '';
     if (playerReady) { player.stopVideo(); }
+  };
+
+  // Appele depuis l'app, apres playTrailer, pour une video encadree de noir : l'image va jusqu'aux bords. Trop tard si
+  // elle est deja visible : mieux vaut du noir qu'un saut.
+  window.setZoom = function (zoom) {
+    if (!finished && !isVisible()) { document.getElementById('player').style.setProperty('--zoom', zoom); }
   };
 
   // Appele depuis l'app pour couper/activer le son sans recharger la video.

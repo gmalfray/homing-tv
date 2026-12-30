@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -421,6 +422,7 @@ private fun HeroTrailerWebView(
     onFinished: () -> Unit,
     onBroken: () -> Unit,
 ) {
+    val context = LocalContext.current
     var webRef by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
     // Numéro de la lecture en cours : la réponse tardive d'une bande-annonce déjà quittée ne compte pas.
@@ -481,6 +483,9 @@ private fun HeroTrailerWebView(
     LaunchedEffect(videoKey, ready) {
         if (!ready) return@LaunchedEffect
         if (videoKey == null) run("stopTrailer();") else run("playTrailer('$videoKey', $muted, $plays, ${++playNumber[0]});")
+        // La vidéo met quelques secondes à paraître : sa taille est réglée d'ici là, sans la retarder.
+        val zoom = videoKey?.let { trailerZoom(context, it) } ?: return@LaunchedEffect
+        if (zoom > 1f) run("setZoom($zoom);")
     }
     var wasHeld by remember { mutableStateOf(false) }
     LaunchedEffect(held, ready) {
