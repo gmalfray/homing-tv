@@ -92,8 +92,8 @@ private val HERO_HEIGHT = 230.dp
 /** Part de l'écran laissée au texte : au-delà, il passerait sur la partie claire de l'image (voir [LauncherBackdrop]). */
 private const val HERO_TEXT_WIDTH = 0.48f
 
-/** Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : son bas s'arrête au-dessus des vignettes. */
-private const val HERO_IMAGE_WIDTH = 0.625f
+/** Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : elle s'éteint sous le résumé à gauche et en haut des vignettes. */
+private const val HERO_IMAGE_WIDTH = 0.95f
 
 /**
  * Part de la hauteur de l'image poussée au-dessus de l'écran : YouTube y écrit le titre de la vidéo et le nom de la
@@ -284,12 +284,15 @@ private fun softFade(from: Float, to: Float, startAlpha: Float, endAlpha: Float)
 private const val FADE_STEPS = 10
 
 // Calculés une fois : rien à refaire quand l'accueil se redessine.
-private val HERO_SIDE_FADE = Brush.horizontalGradient(*softFade(0f, 0.42f, 1f, 0f))
+// La gauche de l'image passe sous le texte : elle y reste noire, et le milieu de l'image est clair.
+private val HERO_SIDE_FADE = Brush.horizontalGradient(0f to TvPalette.Background, *softFade(0.34f, 0.58f, 1f, 0f))
 private val HERO_TOP_AND_BOTTOM_FADE = Brush.verticalGradient(
-    0f to TvPalette.Background.copy(alpha = 0.9f),
-    *softFade(0.27f, 0.47f, 0.8f, 0f),
+    0f to TvPalette.Background,
+    // Noir jusqu'après la bande du haut des films en 2,39:1, pour la même raison qu'en bas.
+    *softFade(0.13f, 0.2f, 1f, 0.8f),
+    *softFade(0.21f, 0.34f, 0.8f, 0f),
     // Fini avant la bande noire des films en 2,39:1, qui commence à 0,87 : leur image s'y arrête net.
-    *softFade(0.52f, 0.86f, 0f, 1f),
+    *softFade(0.54f, 0.86f, 0f, 1f),
     1f to TvPalette.Background,
 )
 
