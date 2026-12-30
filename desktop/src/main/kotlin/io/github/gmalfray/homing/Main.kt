@@ -47,6 +47,7 @@ import io.github.gmalfray.homing.ui.Palette
 import io.github.gmalfray.homing.ui.WindowFrame
 import io.github.gmalfray.homing.ui.WithFestiveDay
 import java.awt.Dimension
+import java.awt.Toolkit
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
@@ -58,6 +59,8 @@ import okio.Path.Companion.toOkioPath
 fun main() {
     // Deux Homing écriraient dans les mêmes réglages : le second laisse la place au premier.
     if (singleInstance == null) return
+    // Ouvert depuis ce fil, le système graphique donne à la fenêtre le nom de MainKt, attendu par le menu de Linux.
+    Toolkit.getDefaultToolkit()
     val app = HomingApp(Folders.files, Folders.cache)
     app.start()
     SingletonImageLoader.setSafe { imageLoader(it, app) }
@@ -83,7 +86,7 @@ fun main() {
                 }
             },
         ) {
-            remember { window.minimumSize = Dimension(420, 560) }
+            remember { window.minimumSize = Dimension(420, 560); frame.window = window }
             CompositionLocalProvider(
                 LocalApp provides app,
                 LocalBackStack provides back,

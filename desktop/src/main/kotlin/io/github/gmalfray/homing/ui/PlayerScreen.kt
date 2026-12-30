@@ -32,6 +32,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -187,6 +188,7 @@ private fun Playback(
         showSpinner = waiting
     }
 
+    var pointer by remember { mutableStateOf(Offset.Unspecified) }
     fun touch() { lastInteraction = uptimeMs(); chained = 0; controlsVisible = true }
 
     fun position() = player.currentPositionMillis.value
@@ -493,7 +495,11 @@ private fun Playback(
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .onPreviewKeyEvent(::onKey)
-            .onPointerEvent(PointerEventType.Move) { touch() }
+            .onPointerEvent(PointerEventType.Move) { event ->
+                // L'écran qui se redessine renvoie des mouvements sur place : seul un vrai déplacement compte.
+                val at = event.changes.first().position
+                if (at != pointer) { pointer = at; touch() }
+            }
             .onPointerEvent(PointerEventType.Scroll) { event ->
                 val by = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                 if (!showTracks && by != 0f) changeVolume(if (by < 0) VOLUME_STEP else -VOLUME_STEP)

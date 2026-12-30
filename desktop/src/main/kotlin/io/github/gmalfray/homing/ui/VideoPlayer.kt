@@ -2,6 +2,7 @@ package io.github.gmalfray.homing.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import io.github.gmalfray.homing.Folders
 import io.github.gmalfray.homing.data.playback.MediaTrack
 import io.github.gmalfray.homing.data.playback.SubtitleBackground
 import io.github.gmalfray.homing.data.playback.SubtitleFont
@@ -20,8 +21,14 @@ import org.openani.mediamp.mpv.MpvMediampPlayerFactory
 /** Une piste vue par mpv : [id] sert à la choisir. */
 internal class VideoTrack(val id: Int, val type: String, val track: MediaTrack, val codec: String?, val channels: Int)
 
+/** Le moteur est rangé une fois pour toutes : sinon, chaque lancement en laisse une copie dans le dossier temporaire. */
+private val engine by lazy {
+    MpvMediampPlayer.prepareLibraries(Folders.cache.resolve("lecteur").apply { mkdirs() }.path, extractRuntimeLibrary = true)
+}
+
 /** Le lecteur mpv et les réglages que MediaMP ne propose pas : pistes, sous-titres, volume. À fermer avec [close]. */
 internal class VideoPlayer : AutoCloseable {
+    init { engine }
     val player: MpvMediampPlayer = MpvMediampPlayerFactory().create(Any(), Dispatchers.Default)
     private val mpv = player.impl as MPVHandle
 
