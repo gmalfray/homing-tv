@@ -1,5 +1,6 @@
 package io.github.gmalfray.homing.ui
 
+import android.graphics.Bitmap
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
@@ -56,15 +57,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.gmalfray.homing.ageLabel
@@ -92,8 +98,11 @@ private val HERO_HEIGHT = 230.dp
 /** Part de l'écran laissée au texte : au-delà, il passerait sur la partie claire de l'image (voir [LauncherBackdrop]). */
 private const val HERO_TEXT_WIDTH = 0.48f
 
-/** Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : son bas s'arrête au-dessus des vignettes. */
-private const val HERO_IMAGE_WIDTH = 0.625f
+/**
+ * Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : elle s'éteint sous le résumé à gauche et vers les
+ * vignettes en bas. En 1080p, 1504 x 846 pixels tout rond : la page du lecteur se réduit sans pixel à cheval.
+ */
+private const val HERO_IMAGE_WIDTH = 0.7834f
 
 /**
  * Part de la hauteur de l'image poussée au-dessus de l'écran : YouTube y écrit le titre de la vidéo et le nom de la
@@ -261,14 +270,56 @@ internal fun LauncherBackdrop(
             var wanted by remember(preview) { mutableStateOf(!held) }
             LaunchedEffect(preview, held) { if (!held) wanted = true }
             HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to night, 0.12f to night.copy(alpha = 0.8f), 0.36f to Color.Transparent)))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(HERO_SIDE_PART).veil(HERO_SIDE_FADE))
             // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to night.copy(alpha = 0.9f), 0.29f to night.copy(alpha = 0.8f), 0.5f to Color.Transparent, 0.8f to Color.Transparent, 1f to night)))
+            Box(Modifier.fillMaxWidth().fillMaxHeight(HERO_TOP_PART).veil(HERO_TOP_FADE))
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(HERO_BOTTOM_PART).veil(HERO_BOTTOM_FADE))
             // La dernière ligne du dégradé laissait passer un filet clair.
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(night))
         }
     }
 }
+
+/**
+ * Voile noir dont l'opacité suit [opacity], du haut vers le bas ou de gauche à droite (0 à 1). C'est une image d'un pixel
+ * d'épaisseur, étirée au dessin : un dégradé calculé laissait un trait là où il finit, et faisait planter l'émulateur du
+ * PC quand il dessine sans carte graphique.
+ */
+private fun fade(vertical: Boolean, opacity: (Float) -> Float): ImageBitmap {
+    val colors = IntArray(FADE_LENGTH) { i ->
+        TvPalette.Background.copy(alpha = opacity((i + 0.5f) / FADE_LENGTH)).toArgb()
+    }
+    val (width, height) = if (vertical) 1 to FADE_LENGTH else FADE_LENGTH to 1
+    return Bitmap.createBitmap(colors, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+private const val FADE_LENGTH = 256
+
+/** Passe de 0 à 1 entre [from] et [to], en pente douce aux deux bouts pour ne laisser voir aucune ligne. */
+private fun smooth(from: Float, to: Float, x: Float): Float {
+    val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
+    return t * t * (3 - 2 * t)
+}
+
+private fun Modifier.veil(fade: ImageBitmap): Modifier = drawBehind {
+    drawImage(fade, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+}
+
+// Chaque voile ne couvre que sa bande, pour ne pas repeindre le milieu de l'image pour rien.
+private const val HERO_SIDE_PART = 0.5f
+private const val HERO_TOP_PART = 0.41f
+private const val HERO_BOTTOM_PART = 0.46f
+
+// La gauche de l'image passe sous le texte : elle y reste noire, et le milieu de l'image est clair.
+private val HERO_SIDE_FADE by lazy { fade(vertical = false) { 1f - smooth(0.4f, 0.98f, it) } }
+
+// Noir jusqu'après la bande du haut des films en 2,39:1, pour la même raison qu'en bas. Sombre derrière l'heure.
+private val HERO_TOP_FADE by lazy {
+    fade(vertical = true) { 1f - 0.2f * smooth(0.32f, 0.5f, it) - 0.8f * smooth(0.55f, 0.98f, it) }
+}
+
+// Fini avant la bande noire des films en 2,39:1, qui commence à 0,87 de l'image : elle s'y arrête net.
+private val HERO_BOTTOM_FADE by lazy { fade(vertical = true) { smooth(0.02f, 0.7f, it) } }
 
 /** Remonte l'élément de [part] de sa hauteur, sans changer sa taille. */
 private fun Modifier.lifted(part: Float) = layout { measurable, constraints ->
