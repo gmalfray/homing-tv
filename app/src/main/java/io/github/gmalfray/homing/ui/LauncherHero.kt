@@ -255,7 +255,9 @@ internal fun LauncherBackdrop(
             HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to night, 0.12f to night.copy(alpha = 0.8f), 0.36f to Color.Transparent)))
             // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to night.copy(alpha = 0.85f), 0.2f to night.copy(alpha = 0.6f), 0.38f to Color.Transparent, 0.8f to Color.Transparent, 1f to night)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to night.copy(alpha = 0.9f), 0.2f to night.copy(alpha = 0.8f), 0.42f to Color.Transparent, 0.8f to Color.Transparent, 1f to night)))
+            // La dernière ligne du dégradé laissait passer un filet clair.
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(night))
         }
     }
 }
