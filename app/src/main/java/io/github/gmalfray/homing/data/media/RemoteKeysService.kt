@@ -12,11 +12,13 @@ import io.github.gmalfray.homing.HomingApp
 import io.github.gmalfray.homing.OnScreen
 import io.github.gmalfray.homing.data.reported
 import io.github.gmalfray.homing.imposedHome
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Donne la touche muet de la télécommande à l'aperçu (bande-annonce) du launcher. Sur une TV, Android garde
@@ -38,7 +40,11 @@ class RemoteKeysService : AccessibilityService() {
     /** Activité de l'accueil imposé auquel Homing passe devant, null si le réglage est coupé. */
     private var replaced: HomeApp? = null
     private var override = false
-    private val homeKey = HomeKey(wanted = { refreshReplaced(); replaced != null }, open = { scope.launch { wakeScreen(); role.openLauncher() } })
+    private val homeKey = HomeKey(
+        // Rien d'autre ici : sans réponse en une demi-seconde, Android ouvre aussi son propre accueil.
+        wanted = { replaced != null },
+        open = { scope.launch { wakeScreen(); role.openLauncher(); refreshReplaced() } },
+    )
 
     override fun onServiceConnected() {
         connected = true
@@ -78,9 +84,15 @@ class RemoteKeysService : AccessibilityService() {
         }.reported("Touche Accueil · réveil de l'écran")
     }
 
-    /** L'accueil imposé peut changer sans prévenir (app désactivée) : relu à chaque touche Accueil. */
-    private fun refreshReplaced() {
-        val home = if (override && !role.current) imposedHome(role.others()) else null
+    /**
+     * L'accueil imposé peut changer sans prévenir (app désactivée) : relu après chaque touche Accueil. Hors du fil
+     * principal, car lire le nom des autres accueils ouvre leurs fichiers, ce qui traîne sur une box qui se réveille.
+     */
+    private suspend fun refreshReplaced() {
+        val wanted = override
+        val home = if (wanted) withContext(Dispatchers.IO) { if (role.current) null else imposedHome(role.others()) } else null
+        // Réglage changé entre-temps : sa propre lecture fait foi.
+        if (wanted != override) return
         if (home == replaced) return
         replaced = home
         // Seul le nom de l'écran affiché par cet accueil est demandé, jamais son contenu.

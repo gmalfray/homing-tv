@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,9 @@ import io.github.gmalfray.homing.data.tmdb.TmdbClient
 import io.github.gmalfray.homing.data.tmdb.TmdbItem
 import io.github.gmalfray.homing.formatDuration
 import java.util.Locale
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // --- Héros fixe (façon Dispatch) ---
 
@@ -201,6 +205,7 @@ internal fun LauncherBackdrop(
     held: Boolean = false,
     plays: Int = AppSettings.DEFAULT_PREVIEW_PLAYS,
     warm: Boolean = false,
+    onLongAway: () -> Unit = {},
     onFinished: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().background(TvPalette.Background)) {
@@ -238,7 +243,7 @@ internal fun LauncherBackdrop(
         // Prête pendant qu'un panneau est ouvert, elle attend sa fermeture pour se charger.
         var wanted by remember(preview) { mutableStateOf(!held) }
         LaunchedEffect(preview, held) { if (!held) wanted = true }
-        HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onFinished)
+        HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvPalette.Background, 0.45f to TvPalette.Background.copy(alpha = 0.85f), 1f to TvPalette.Background.copy(alpha = 0.2f))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to TvPalette.Background.copy(alpha = 0.4f), 0.35f to Color.Transparent, 0.8f to TvPalette.Background)))
     }
@@ -254,10 +259,14 @@ private const val LIVE_LEAVE_MS = 250
 /**
  * Lecteur de bande-annonce du fond du launcher, gardé d'un titre à l'autre : démarrer celui de YouTube prend plusieurs
  * secondes sur une box. [warm] le prépare avant la première bande-annonce. Il occupe environ 150 Mo : inoccupé, il
- * est libéré dès que l'accueil n'est plus à l'écran.
+ * est libéré dès que l'accueil n'est plus à l'écran. Une bande-annonce en cours garde le sien [LONG_AWAY_MS], puis le
+ * rend aussi ([onLongAway]) : gardé pendant un film, il finissait dans la mémoire d'échange et pesait au réveil de la box.
  */
 @Composable
-private fun HeroTrailerPlayer(videoKey: String?, warm: Boolean, muted: Boolean, held: Boolean, plays: Int, onFinished: () -> Unit) {
+private fun HeroTrailerPlayer(
+    videoKey: String?, warm: Boolean, muted: Boolean, held: Boolean, plays: Int,
+    onLongAway: () -> Unit, onFinished: () -> Unit,
+) {
     // Page bloquée ou tuée par Android : on n'en refait une qu'à la bande-annonce suivante.
     var broken by remember { mutableStateOf(false) }
     LaunchedEffect(videoKey) { if (videoKey != null) broken = false }
@@ -266,13 +275,23 @@ private fun HeroTrailerPlayer(videoKey: String?, warm: Boolean, muted: Boolean, 
     val currentKey by rememberUpdatedState(videoKey)
     // Accueil quitté : une page inoccupée est libérée aussitôt, et refaite au retour seulement.
     var away by remember { mutableStateOf(false) }
+    val currentOnLongAway by rememberUpdatedState(onLongAway)
+    val scope = rememberCoroutineScope()
+    val leaving = remember { arrayOf<Job?>(null) }
+    fun drop() {
+        away = true
+        page[0]?.release()
+        page[0] = null
+    }
     LifecycleStartEffect(Unit) {
+        leaving[0]?.cancel()
         if (away) { away = false; generation++ }
         onStopOrDispose {
-            if (currentKey == null) {
-                away = true
-                page[0]?.release()
-                page[0] = null
+            if (currentKey == null) drop()
+            leaving[0] = scope.launch {
+                delay(LONG_AWAY_MS)
+                drop()
+                currentOnLongAway()
             }
         }
     }
@@ -285,6 +304,9 @@ private fun HeroTrailerPlayer(videoKey: String?, warm: Boolean, muted: Boolean, 
         })
     }
 }
+
+/** Absence au bout de laquelle la bande-annonce en cours est abandonnée. */
+private const val LONG_AWAY_MS = 60_000L
 
 private fun WebView.release() {
     loadUrl("about:blank")

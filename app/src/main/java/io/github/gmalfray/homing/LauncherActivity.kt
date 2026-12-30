@@ -75,10 +75,12 @@ class LauncherActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         (application as HomingApp).refreshPrefs()
+        (application as HomingApp).stallWatch.start()
     }
 
     override fun onStop() {
         super.onStop()
         hidden = true
+        (application as HomingApp).stallWatch.stop()
     }
 }

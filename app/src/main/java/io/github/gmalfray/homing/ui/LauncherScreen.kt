@@ -347,6 +347,19 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
     var warmPlayer by remember { mutableStateOf(false) }
     // Bande-annonce arrêtée faute de mémoire : changé pour la relancer dès que la place est revenue.
     var trailerRetry by remember { mutableIntStateOf(0) }
+    // Retour après une longue absence, souvent l'allumage de la box : elle est déjà très occupée, et créer le lecteur
+    // de bande-annonce à ce moment-là figerait l'accueil. [calmUntil] est l'heure à partir de laquelle il peut l'être.
+    val longAway = remember { booleanArrayOf(false) }
+    val calmUntil = remember { longArrayOf(0L) }
+    LifecycleStartEffect(Unit) {
+        if (longAway[0]) {
+            longAway[0] = false
+            calmUntil[0] = SystemClock.elapsedRealtime() + CALM_MS
+            trailerRetry++
+        }
+        onStopOrDispose { }
+    }
+    suspend fun awaitCalm() { delay(calmUntil[0] - SystemClock.elapsedRealtime()) }
     // Enchaînement : tour de rangée en cours (null dès que la télécommande sert), et pause avant la carte suivante
     // (null : on ne bouge pas).
     var tour by remember { mutableStateOf<RailTour?>(null) }
@@ -384,6 +397,7 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
                 }.reported("Launcher · TMDb trailer").getOrNull()?.let { HeroPreview.Trailer(it.key) }
             }
             delay(settings.previewDelayMs.toLong())
+            awaitCalm()
             val ready = ahead.await()
             if (ready is HeroPreview.Trailer && !otherMusic()) {
                 suspend fun note(event: String) = withContext(Dispatchers.IO) {
@@ -524,8 +538,8 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
     // Lecteur YouTube préparé pendant que la sélection se pose, pour que la première bande-annonce arrive plus vite.
     // Pas pendant un défilement : sa création fige l'image un instant. Au repos, sa mémoire est rendue.
     val trailersOn = !app.lowEnd && settings.tmdbReady && firstRowReady && !trailerRest && slots.any { autoTrailer(it.id, settings.launcherRows) }
-    LaunchedEffect(trailersOn, pendingHero?.dedupKey) {
-        if (trailersOn && !warmPlayer) delay(PLAYER_WARM_UP_MS)
+    LaunchedEffect(trailersOn, pendingHero?.dedupKey, trailerRetry) {
+        if (trailersOn && !warmPlayer) { delay(PLAYER_WARM_UP_MS); awaitCalm() }
         warmPlayer = trailersOn && (warmPlayer || app.previewGuard.hasRoom(playerReady = false))
     }
     // Mémoire vraiment basse : on arrête la bande-annonce et on rend son lecteur. Elle reprendra quand la place sera là.
@@ -572,7 +586,12 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
     Box(Modifier.fillMaxSize().background(TvPalette.Background)) {
         // Un panneau s'ouvre par-dessus sans mettre le launcher en pause : on coupe la bande-annonce, dont le son
         // couvrirait la dictée de la recherche ou continuerait derrière les réglages. Elle reprend au même endroit à la fermeture.
-        LauncherBackdrop(displayHero?.backdropUrl, preview, trailerMuted, held = panelOpen, if (settings.previewChain) 1 else settings.previewPlays, warmPlayer, onFinished = {
+        LauncherBackdrop(displayHero?.backdropUrl, preview, trailerMuted, held = panelOpen, if (settings.previewChain) 1 else settings.previewPlays, warmPlayer, onLongAway = {
+            // Au retour seulement, la bande-annonce repart de l'image fixe, une fois la box réveillée.
+            preview = null
+            warmPlayer = false
+            longAway[0] = true
+        }, onFinished = {
             // Le bouton son disparaît avec la vidéo : s'il avait le focus, on le rend aux rangées.
             if (soundFocused) focusRows()
             preview = null
@@ -988,6 +1007,9 @@ private const val PREVIEW_SOUND_TAIL_MS = 15_000L
 
 /** Temps sans changer de carte avant de préparer le lecteur des bandes-annonces. */
 private const val PLAYER_WARM_UP_MS = 400L
+
+/** Répit laissé à la box au retour d'une longue absence, avant de préparer une bande-annonce. */
+private const val CALM_MS = 5_000L
 
 /** Temps laissé au logo-titre du bandeau avant d'afficher le titre en texte. */
 private const val HERO_LOGO_WAIT_MS = 250L
