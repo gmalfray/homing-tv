@@ -9,10 +9,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Ouvre la bande-annonce en interne (lecteur plein écran de Homing), défini dans MainActivity. */
+val LocalTrailerPlayer = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 private enum class TrailerState { Idle, Resolving, None, Failed }
 

@@ -58,7 +58,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -110,7 +109,7 @@ fun TvScaffold(
     // Vrai quand un élément du contenu a le focus. L'enveloppe n'est alors plus sélectionnable : sinon la touche
     // Retour remonterait d'abord jusqu'à elle, et il en faudrait deux pour quitter l'écran.
     var contentFocused by remember { mutableStateOf(false) }
-    val view = LocalView.current
+    val typing = typingCheck()
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -123,7 +122,7 @@ fun TvScaffold(
             ) return@onPreviewKeyEvent true
             if (event.key != Key.DirectionLeft || event.held) return@onPreviewKeyEvent false
             // Saisie en cours : Gauche déplace le curseur.
-            if (view.onCheckIsTextEditor()) return@onPreviewKeyEvent false
+            if (typing()) return@onPreviewKeyEvent false
             val now = uptimeMs()
             if (now - lastLeftAt in 1..DOUBLE_PRESS_MS) {
                 lastLeftAt = 0L

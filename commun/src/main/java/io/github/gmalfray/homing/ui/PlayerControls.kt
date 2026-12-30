@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
@@ -108,6 +109,8 @@ internal class PlayerActions(
     val onFacts: (() -> Unit)? = null,
     /** Choix de l'appareil Google Cast. */
     val onCast: (() -> Unit)? = null,
+    /** Plein écran ou fenêtre, sur ordinateur. */
+    val onFullscreen: (() -> Unit)? = null,
     /** Place laissée à la vidéo réduite, voir [PlayerStatus.videoPreview]. */
     val onVideoPlace: (Rect) -> Unit = {},
 )
@@ -183,6 +186,7 @@ private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus:
             actions.onCast?.let { TvIconButton(if (view.casting) Icons.Default.CastConnected else Icons.Default.Cast, "Diffuser sur une télé", it) }
             actions.onFacts?.let { TvIconButton(Icons.Default.Info, if (view.factsShown) "Cacher les infos de lecture" else "Infos de lecture", it) }
             actions.onTracks?.let { TvIconButton(Icons.Default.ClosedCaption, "Audio et sous-titres", it) }
+            actions.onFullscreen?.let { TvIconButton(Icons.Default.Fullscreen, "Plein écran", it) }
         }
         // Posés sur l'image : un fond sombre les garde lisibles sur une scène claire.
         val onImage = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape)

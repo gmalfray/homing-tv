@@ -4,6 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("org.jetbrains.compose")
 }
 
 // Mêmes adresse et clé par défaut que l'app (voir app/build.gradle.kts), absentes du dépôt.
@@ -34,9 +35,24 @@ val buildConfig = tasks.register("generateBuildConfig") {
     }
 }
 
+/** Moteur du lecteur pour l'ordinateur qui compile : un paquet se fabrique sur le système qu'il vise. */
+val mpvTarget: String = System.getProperty("os.name").lowercase().let {
+    when {
+        it.startsWith("windows") -> "windows-x64"
+        it.startsWith("mac") -> "macos-arm64"
+        else -> "linux-x64"
+    }
+}
+
 sourceSets.main {
     kotlin.srcDir("../commun/src/main/java")
     kotlin.srcDir(buildConfig)
+}
+
+// Polices de l'app, prises là où elles sont déjà.
+tasks.processResources {
+    from("../app/src/main/res/font") { into("font") }
+    from("../app/src/main/res/drawable-nodpi") { into("drawable") }
 }
 
 kotlin {
@@ -51,7 +67,21 @@ java {
 }
 
 dependencies {
+    implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.ui:ui:1.13.0")
+    implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+    implementation("org.jetbrains.compose.material3:material3:1.9.0")
+    implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
+    implementation("org.jetbrains.androidx.navigation:navigation-compose:2.10.0")
+    implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+    implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+    implementation("com.google.zxing:core:3.6.0")
+    // Lecteur : mpv, dessiné dans la fenêtre de l'app. Le moteur Linux est sous licence GPL 3.
+    implementation("org.openani.mediamp:mediamp-api:0.7.1")
+    implementation("org.openani.mediamp:mediamp-mpv:0.7.1")
+    runtimeOnly("org.openani.mediamp:mediamp-mpv-runtime-$mpvTarget:0.7.1")
     implementation("androidx.datastore:datastore-preferences-core:1.3.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
@@ -60,3 +90,7 @@ dependencies {
 
 // La CI lance `assembleDebug` : elle vérifie ainsi que le code commun se compile toujours sans Android.
 tasks.register("assembleDebug") { dependsOn("classes") }
+
+compose.desktop.application {
+    mainClass = "io.github.gmalfray.homing.MainKt"
+}

@@ -88,6 +88,7 @@ class HomingCore(
     private val cipher: SecretCipher,
     /** Nom de l'appareil, montré aux autres appareils du compte. */
     private val device: String,
+    downloaderByDefault: Boolean = true,
 ) {
     /** Portée qui survit aux écrans, pour les envois qui doivent aboutir après leur fermeture. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -108,7 +109,7 @@ class HomingCore(
         private const val LIBRARY_LOOKUP_MS = 3_000L
     }
 
-    val settings by lazy { SettingsStore(stores.settings, cipher) }
+    val settings by lazy { SettingsStore(stores.settings, cipher, downloaderByDefault) }
 
     /** Adresse du serveur Plex et ses bibliothèques, telles que lues la dernière fois par l'app. */
     var knownLibraries: Pair<String, List<io.github.gmalfray.homing.data.plex.PlexDirectory>>? = null

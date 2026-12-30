@@ -35,7 +35,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -66,7 +65,7 @@ internal fun railLayout(screenWidth: Dp, screenPadding: Dp): RailLayout {
 
 @Composable
 internal fun rememberRailLayout(): RailLayout {
-    val width = LocalConfiguration.current.screenWidthDp.dp
+    val width = screenSize().width
     val pad = LocalScreenPadding.current
     return remember(width, pad) { railLayout(width, pad) }
 }

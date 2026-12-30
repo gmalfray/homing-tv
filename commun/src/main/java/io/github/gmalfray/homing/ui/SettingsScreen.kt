@@ -91,7 +91,6 @@ import io.github.gmalfray.homing.data.joinSharedPrefs
 import io.github.gmalfray.homing.data.indexer.RecommendLanguage
 import io.github.gmalfray.homing.data.indexer.RecommendPrefs
 import io.github.gmalfray.homing.data.indexer.RecommendQuality
-import io.github.gmalfray.homing.data.media.RemoteKeysService
 import io.github.gmalfray.homing.HomingApp
 import io.github.gmalfray.homing.data.RemoteConfigServer
 import io.github.gmalfray.homing.data.remote.RemoteLink
@@ -1013,7 +1012,7 @@ private fun PreviewSoundPanel(settings: AppSettings) {
                 else -> "Il passe ${settings.previewPlays} fois de suite."
             },
         extra = listOf(
-            if (RemoteKeysService.connected) "La touche muet allume et coupe le son de l'aperçu."
+            if (remoteKeysAllowed) "La touche muet allume et coupe le son de l'aperçu."
             else "Pour régler ce son avec la touche muet, active « Homing : touches de la télécommande » dans les réglages d'Android, rubrique Accessibilité.",
         ),
     ) {

@@ -14,8 +14,8 @@ fun Request.Builder.plexHeaders(clientId: String, token: String? = null): Reques
     header("X-Plex-Client-Identifier", clientId)
     header("X-Plex-Product", PLEX_PRODUCT)
     header("X-Plex-Version", "0.1.0")
-    header("X-Plex-Platform", "Android")
-    header("X-Plex-Device", "Android TV")
+    header("X-Plex-Platform", PlexDevice.PLATFORM)
+    header("X-Plex-Device", PlexDevice.DEVICE)
     header("X-Plex-Device-Name", PLEX_PRODUCT)
     if (!token.isNullOrBlank()) header("X-Plex-Token", token)
 }

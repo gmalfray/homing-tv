@@ -17,15 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
-
-/** Ouvre la bande-annonce en interne (lecteur plein écran de Homing), défini dans MainActivity. */
-val LocalTrailerPlayer = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /**
  * Lecteur de bande-annonce plein écran. On embarque le lecteur YouTube officiel dans une WebView

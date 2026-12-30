@@ -30,6 +30,7 @@ import io.github.gmalfray.homing.HomeRole
 import io.github.gmalfray.homing.HomingApp
 import io.github.gmalfray.homing.R
 import io.github.gmalfray.homing.data.channels.HomeChannelsWorker
+import io.github.gmalfray.homing.data.media.RemoteKeysService
 import kotlin.math.roundToInt
 
 /*
@@ -67,6 +68,16 @@ internal fun rememberSmallImage(url: String): Any {
     val context = LocalContext.current
     return remember(url) { ImageRequest.Builder(context).data(url).size(960, 540).crossfade(false).build() }
 }
+
+/** Image de [url], en fondu si elle vient du réseau et si [fade]. */
+@Composable
+internal fun rememberFadingImage(url: String?, fade: Boolean): Any {
+    val context = LocalContext.current
+    return remember(url, fade) { ImageRequest.Builder(context).data(url).apply { if (fade) crossfade(220) }.build() }
+}
+
+/** Vrai si Homing reçoit les touches Accueil et muet de la télécommande. */
+internal val remoteKeysAllowed: Boolean get() = RemoteKeysService.connected
 
 /** Message bref, visible même si l'écran qui l'a demandé est fermé. */
 internal fun HomingApp.say(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
@@ -136,3 +147,10 @@ internal fun NavBackStackEntry.argument(name: String): String? = arguments?.getS
 internal val KeyEvent.asksSearch: Boolean
     get() = key == Key.Search || nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_VOICE_ASSIST ||
         nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_SEARCH
+
+/** Dit si un champ de texte est en cours de saisie, au moment de l'appel. */
+@Composable
+internal fun typingCheck(): () -> Boolean {
+    val view = LocalView.current
+    return { view.onCheckIsTextEditor() }
+}
