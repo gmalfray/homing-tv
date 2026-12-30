@@ -373,7 +373,7 @@ internal fun LauncherSearch(
         }
     }
     Box(Modifier.fillMaxSize()) {
-        LauncherBackdrop(shown)
+        VeiledBackdrop(shown)
         // Voile de plus que sur l'accueil : ici le texte et les cartes couvrent tout l'écran, partie claire comprise.
         Box(Modifier.fillMaxSize().background(TvPalette.Background.copy(alpha = 0.45f)))
         SearchPanel(

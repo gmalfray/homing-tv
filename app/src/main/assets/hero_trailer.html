@@ -9,16 +9,15 @@
   /* Lecteur masque au depart : on ne le revele (en fondu) qu'une fois la lecture reellement lancee,
      ce qui evite le spinner de chargement YouTube sur une zone noire. Pendant le tampon, l'image hero
      reste visible dessous. */
-  /* Agrandi de 25 % et centre : le bandeau titre que YouTube affiche en haut au demarrage (et que
-     controls: 0 ne supprime plus) sort de l'ecran. Le fond est un apercu voile, les bords rognes ne
-     manquent pas.
-     Cadre 1,4 fois plus grand, puis reduit d'autant : YouTube dessine ses icones a taille fixe, donc celle qu'il pose
-     au milieu pendant 4 s a chaque depart devient 1,4 fois plus petite. L'image garde sa taille.
-     Pas plus de 1,4 : YouTube choisit la qualite d'apres la taille du cadre, et ne laisse rien d'autre la regler.
-     Mesure du 28/12/2026 (Chrome, ecran 1080p) : 1080p jusqu'a 1,5, de la 4K a partir de 1,75. L'image n'y gagne
-     rien, et la box manque de memoire au point de fermer d'autres applications. */
-  #player { position: fixed; left: -20%; top: -20%; width: 140%; height: 140%; opacity: 0;
-            transition: opacity 400ms ease; transform: scale(0.892857); transform-origin: center center; pointer-events: none; }
+  /* L'app donne a la page la place exacte de l'image, en 16/9 : la video y est entiere, sans rognage.
+     Cadre 2,24 fois plus grand, puis reduit d'autant : YouTube dessine ses icones et son titre a taille fixe, donc
+     ceux qu'il pose au depart deviennent 2,24 fois plus petits. L'image garde sa taille.
+     Pas plus grand : YouTube choisit la qualite d'apres la taille du cadre, et ne laisse rien d'autre la regler.
+     2,24 fois 600 points font 1344, comme quand l'apercu occupait tout l'ecran. Mesure du 28/12/2026 (Chrome, ecran
+     1080p) : 1080p jusqu'a 1440, de la 4K a partir de 1680. L'image n'y gagne rien, et la box manque de memoire au
+     point de fermer d'autres applications. */
+  #player { position: fixed; left: -62%; top: -62%; width: 224%; height: 224%; opacity: 0;
+            transition: opacity 400ms ease; transform: scale(0.446429); transform-origin: center center; pointer-events: none; }
   #player.ready { opacity: 1; }
 </style>
 </head>

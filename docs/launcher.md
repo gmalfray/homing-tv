@@ -47,7 +47,7 @@ cartes paysage, avec l'année et un repère « dans ta bibliothèque » ou « à
 
 ## Bandes-annonces
 
-Quand on s'arrête sur un titre, sa bande-annonce démarre en fond dans le bandeau, sans le son. Seules les
+Quand on s'arrête sur un titre, sa bande-annonce démarre à la place de l'image, en haut à droite, sans le son. Seules les
 bandes-annonces en français sont jouées. S'il n'existe encore qu'un teaser, c'est lui qui passe. Elle s'arrête dès qu'on ouvre un menu ou un panneau.
 
 Sur « En ce moment à la TV », c'est le direct de la chaîne qui démarre, par le service

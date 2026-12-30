@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,6 +87,12 @@ import kotlinx.coroutines.launch
 /** Hauteur du bandeau. En version resserrée, il cède la place du carton d'activation et perd le résumé. */
 private val HERO_HEIGHT = 230.dp
 
+/** Part de l'écran laissée au texte : au-delà, il passerait sur la partie claire de l'image (voir [LauncherBackdrop]). */
+private const val HERO_TEXT_WIDTH = 0.48f
+
+/** Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : son bas s'arrête au-dessus des vignettes. */
+private const val HERO_IMAGE_WIDTH = 0.625f
+
 /** Ce que montre le bandeau : la carte et son logo-titre, changés ensemble. */
 internal data class HeroShown(val card: HeroCard, val logoUrl: String?)
 
@@ -104,7 +111,7 @@ internal fun HeroPanel(shown: HeroShown?, compact: Boolean = false) {
         if (current != null) {
             val card = current.card
             Column(
-                Modifier.fillMaxWidth(0.55f).fillMaxHeight().padding(start = 48.dp, top = if (compact) 4.dp else 20.dp, bottom = if (compact) 8.dp else 16.dp),
+                Modifier.fillMaxWidth(HERO_TEXT_WIDTH).fillMaxHeight().padding(start = 48.dp, top = if (compact) 4.dp else 20.dp, bottom = if (compact) 8.dp else 16.dp),
                 verticalArrangement = Arrangement.Bottom,
             ) {
                 if (card.logoRes != null) {
@@ -190,9 +197,9 @@ internal fun HeroSoundButton(
 }
 
 /**
- * Reprend le dégradé de [Backdrop] mais en noir, pour coller au fond du launcher. Quand [preview]
- * est posé, la bande-annonce ou le direct se joue par-dessus l'image, mais toujours SOUS les voiles de
- * couleur : l'habillage ne change pas, la vidéo passe juste derrière (façon aperçu Netflix).
+ * Fond de l'accueil. L'image du titre occupe le coin haut droit, entière et claire, ses bords fondus dans le noir ;
+ * le texte tient à sa gauche. Quand [preview] est posé, la bande-annonce ou le direct joue exactement à la même place,
+ * sous les mêmes fondus : rien ne bouge au départ de la vidéo.
  * [held] met l'aperçu en attente derrière un panneau ouvert ; une bande-annonce reprend où elle en était.
  * [onFinished] est appelé quand elle est passée [plays] fois (jamais si [plays] vaut 0). Le direct, sans fin,
  * compte [LIVE_PLAY_MS] par passage. [warm] garde un lecteur YouTube prêt entre deux bandes-annonces.
@@ -208,42 +215,58 @@ internal fun LauncherBackdrop(
     onLongAway: () -> Unit = {},
     onFinished: () -> Unit = {},
 ) {
-    Box(Modifier.fillMaxSize().background(TvPalette.Background)) {
-        // Le direct se voit à travers la fenêtre, derrière tout le reste : l'image le couvre jusqu'à ce qu'il arrive.
-        // Quand on le quitte, il reste, muet, le temps que l'image revienne en fondu.
-        val live = (preview as? HeroPreview.Live)?.takeUnless { held }
-        var playing by remember { mutableStateOf<HeroPreview.Live?>(null) }
-        var liveVisible by remember { mutableStateOf(false) }
-        val cover = remember { Animatable(1f) }
-        LaunchedEffect(live, liveVisible) {
-            when {
-                live != playing -> {
-                    if (cover.value < 1f) cover.animateTo(1f, tween(LIVE_LEAVE_MS))
-                    liveVisible = false
-                    playing = live
+    val night = TvPalette.Background
+    Box(Modifier.fillMaxSize().background(night), contentAlignment = Alignment.TopEnd) {
+        Box(Modifier.fillMaxWidth(HERO_IMAGE_WIDTH).aspectRatio(16f / 9f)) {
+            // Le direct se voit à travers la fenêtre, derrière tout le reste : l'image le couvre jusqu'à ce qu'il arrive.
+            // Quand on le quitte, il reste, muet, le temps que l'image revienne en fondu.
+            val live = (preview as? HeroPreview.Live)?.takeUnless { held }
+            var playing by remember { mutableStateOf<HeroPreview.Live?>(null) }
+            var liveVisible by remember { mutableStateOf(false) }
+            val cover = remember { Animatable(1f) }
+            LaunchedEffect(live, liveVisible) {
+                when {
+                    live != playing -> {
+                        if (cover.value < 1f) cover.animateTo(1f, tween(LIVE_LEAVE_MS))
+                        liveVisible = false
+                        playing = live
+                    }
+                    liveVisible -> cover.animateTo(0f, tween(LIVE_ENTER_MS))
+                    else -> cover.snapTo(1f)
                 }
-                liveVisible -> cover.animateTo(0f, tween(LIVE_ENTER_MS))
-                else -> cover.snapTo(1f)
             }
-        }
-        playing?.let { current ->
-            val leaving = current != live
-            key(current) {
-                LiveVideo(
-                    current.url,
-                    muted = muted || leaving,
-                    maxMs = if (plays > 0) plays * LIVE_PLAY_MS else null,
-                    onVisible = { liveVisible = it },
-                    onFinished = { if (!leaving) onFinished() },
-                    modifier = Modifier.fillMaxSize(),
-                )
+            playing?.let { current ->
+                val leaving = current != live
+                key(current) {
+                    LiveVideo(
+                        current.url,
+                        muted = muted || leaving,
+                        maxMs = if (plays > 0) plays * LIVE_PLAY_MS else null,
+                        onVisible = { liveVisible = it },
+                        onFinished = { if (!leaving) onFinished() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = cover.value }.background(night)) { BackdropImage(url) }
+            // Prête pendant qu'un panneau est ouvert, elle attend sa fermeture pour se charger.
+            var wanted by remember(preview) { mutableStateOf(!held) }
+            LaunchedEffect(preview, held) { if (!held) wanted = true }
+            HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to night, 0.12f to night.copy(alpha = 0.8f), 0.36f to Color.Transparent)))
+            // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to night.copy(alpha = 0.9f), 0.2f to night.copy(alpha = 0.8f), 0.42f to Color.Transparent, 0.8f to Color.Transparent, 1f to night)))
+            // La dernière ligne du dégradé laissait passer un filet clair.
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(night))
         }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = cover.value }.background(TvPalette.Background)) { BackdropImage(url) }
-        // Prête pendant qu'un panneau est ouvert, elle attend sa fermeture pour se charger.
-        var wanted by remember(preview) { mutableStateOf(!held) }
-        LaunchedEffect(preview, held) { if (!held) wanted = true }
-        HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
+    }
+}
+
+/** Image de fond en plein écran, sous un voile sombre : elle passe derrière tout l'écran de recherche. */
+@Composable
+internal fun VeiledBackdrop(url: String?) {
+    Box(Modifier.fillMaxSize().background(TvPalette.Background)) {
+        BackdropImage(url)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvPalette.Background, 0.45f to TvPalette.Background.copy(alpha = 0.85f), 1f to TvPalette.Background.copy(alpha = 0.2f))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to TvPalette.Background.copy(alpha = 0.4f), 0.35f to Color.Transparent, 0.8f to TvPalette.Background)))
     }
