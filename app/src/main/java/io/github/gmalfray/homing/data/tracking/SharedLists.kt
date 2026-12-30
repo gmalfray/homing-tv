@@ -76,7 +76,13 @@ class SharedLists(
         call("titre") { s, server -> api.titleTaken(s, server, key) }
     }?.also { answer -> known.update { it.copy(answers = it.answers + (key to answer)) } }
 
-    suspend fun refresh(): SharedView? = store { s, server -> api.sharedView(s, server) }
+    /** Heure de la dernière vue reçue : l'écran des Téléchargements auto ne la redemande pas à chaque passage. */
+    @Volatile private var refreshedAt = 0L
+
+    suspend fun refresh(fresh: Boolean = true): SharedView? {
+        if (!fresh && System.currentTimeMillis() - refreshedAt < VIEW_FRESH_MS && known.value.source == source(settings.current())) known.value.view?.let { return it }
+        return store { s, server -> api.sharedView(s, server) }?.also { refreshedAt = System.currentTimeMillis() }
+    }
 
     /** Publie la liste du compte. Seul l'appareil qui télécharge l'installe, voir [TrackingApi.publishList]. */
     suspend fun publish(titles: List<SharedTitle>): SharedView? = store { s, server ->
@@ -122,6 +128,8 @@ class SharedLists(
 
     private companion object {
         const val CHECK_MS = 5_000L
+        /** Les listes des autres comptes changent rarement : relues au plus toutes les 5 minutes en passant. */
+        const val VIEW_FRESH_MS = 5 * 60_000L
     }
 }
 

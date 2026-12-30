@@ -61,6 +61,18 @@ class TrackingApiTest {
     }
 
     @Test
+    fun `tous les avis d'une fiche partent en une demande, un avis non traduit reste entier`() = runTest {
+        MockWebServer().use { server ->
+            val long = "Long review. ".repeat(200)
+            server.enqueue(reply("""{"translations":["Très bon film","${long.take(1600)}"]}"""))
+            val french = api().translateAll(connected(server), listOf("Great film", long))
+            assertEquals(1, server.requestCount)
+            assertEquals("Très bon film", french[0])
+            assertEquals("rendu tel qu'envoyé : le texte d'origine, pas sa version coupée", long, french[1])
+        }
+    }
+
+    @Test
     fun `les asterisques autour d'un titre sont retires`() {
         assertEquals("Mieux qu'Insomnia, **** ou 3 * 2 * 1", "Mieux qu'*Insomnia*, **** ou 3 * 2 * 1".withoutEmphasis())
         assertEquals("Lent et vide", "**Lent et vide**".withoutEmphasis())

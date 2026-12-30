@@ -175,6 +175,9 @@ internal fun requestedRoute(data: android.net.Uri?): String? {
 
 private const val HOME_CONFIG_LAUNCHER = "home_config_launcher"
 
+/** Les bibliothèques d'un serveur changent rarement : leur liste est relue au plus toutes les 10 minutes. */
+private const val LIBRARIES_FRESH_MS = 10 * 60_000L
+
 object Routes {
     /** Assistant de premier lancement, et le même rouvert depuis les Réglages. */
     const val SETUP = "setup"
@@ -260,6 +263,10 @@ private fun AppNav(startRoute: String?, fromLauncher: Boolean, onLeave: () -> Un
             return@LaunchedEffect
         }
         if (app.knownLibraries?.first != settings.plexServerUrl && !librariesFailed) knownLibraries = null
+        // Liste lue il y a peu, sur ce serveur : 1 + une demande par bibliothèque évitées à chaque ouverture.
+        val fresh = librariesTry == 0 && app.knownLibraries?.first == settings.plexServerUrl &&
+            System.currentTimeMillis() - app.knownLibrariesAt < LIBRARIES_FRESH_MS
+        if (fresh) return@LaunchedEffect
         val all = runCatching { app.plex.libraries() }.getOrElse {
             // Serveur injoignable : on garde la liste connue, sinon l'accueil affichera l'erreur.
             if (knownLibraries == null) knownLibraries = emptyList()
@@ -278,6 +285,7 @@ private fun AppNav(startRoute: String?, fromLauncher: Boolean, onLeave: () -> Un
         }
         knownLibraries = shown
         app.knownLibraries = settings.plexServerUrl to shown
+        app.knownLibrariesAt = System.currentTimeMillis()
     }
 
     // Téléphone et tablette : interface tactile, quelle que soit l'orientation. Seule une vraie télé a le menu caché.

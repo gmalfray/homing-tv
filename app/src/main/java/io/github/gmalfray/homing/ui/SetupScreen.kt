@@ -348,13 +348,30 @@ private enum class CheckState { NONE, RUNNING, OK, FAILED }
 
 private data class Check(val state: CheckState, val text: String)
 
-/** Teste une connexion dès qu'elle est réglée, puis à chaque changement de [keys]. */
+/** Connexions réussies pendant ce lancement, par réglage : l'étape suivante et le résumé ne les retestent pas. */
+private val passedChecks = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+/** Une connexion qui vient de réussir n'est pas retestée pendant 10 minutes. */
+private const val CHECK_FRESH_MS = 10 * 60_000L
+
+/**
+ * Teste une connexion dès qu'elle est réglée, puis à chaque changement de [setting] ou de [attempt]. Une connexion
+ * qui a réussi avec ces mêmes réglages n'est pas retestée : chaque test interroge l'indexeur ou la seedbox.
+ */
 @Composable
-private fun rememberCheck(ready: Boolean, missing: String, vararg keys: Any?, test: suspend () -> Unit): Check {
-    val initial = if (ready) Check(CheckState.RUNNING, "Test en cours") else Check(CheckState.NONE, missing)
-    return produceState(initial, ready, *keys) {
+private fun rememberCheck(ready: Boolean, missing: String, setting: String, attempt: Int, test: suspend () -> Unit): Check {
+    val passed = ready && System.currentTimeMillis() - (passedChecks[setting] ?: 0L) < CHECK_FRESH_MS
+    val initial = when {
+        passed -> Check(CheckState.OK, "Connexion réussie")
+        ready -> Check(CheckState.RUNNING, "Test en cours")
+        else -> Check(CheckState.NONE, missing)
+    }
+    return produceState(initial, ready, setting, attempt) {
         value = initial
-        if (ready) value = runCatching { test() }.fold({ Check(CheckState.OK, "Connexion réussie") }, {
+        if (ready && !passed) value = runCatching { test() }.fold({
+            passedChecks[setting] = System.currentTimeMillis()
+            Check(CheckState.OK, "Connexion réussie")
+        }, {
             if (it is CancellationException) throw it
             Check(CheckState.FAILED, it.readable())
         })
@@ -384,13 +401,13 @@ private fun StatusLine(state: CheckState, title: String, detail: String?) {
 @Composable
 private fun indexerCheck(settings: AppSettings, missing: String, attempt: Int): Check {
     val app = LocalApp.current
-    return rememberCheck(settings.indexerReady, missing, settings.indexerUrl, settings.indexerApiKey, attempt) { app.indexer.search(settings, "test") }
+    return rememberCheck(settings.indexerReady, missing, "indexer|${settings.indexerUrl}|${settings.indexerApiKey.hashCode()}", attempt) { app.indexer.search(settings, "test") }
 }
 
 @Composable
 private fun delugeCheck(settings: AppSettings, missing: String, attempt: Int): Check {
     val app = LocalApp.current
-    return rememberCheck(settings.delugeReady, missing, settings.delugeUrl, settings.delugePassword, attempt) { app.deluge.test() }
+    return rememberCheck(settings.delugeReady, missing, "deluge|${settings.delugeUrl}|${settings.delugePassword.hashCode()}", attempt) { app.deluge.test() }
 }
 
 @Composable

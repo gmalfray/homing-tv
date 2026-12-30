@@ -40,7 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -129,7 +129,7 @@ fun SearchPanel(
     val libraryFocus = remember { FocusRequester() }
     var tmdbFocused by remember { mutableStateOf(false) }
 
-    val history by remember { app.searchHistory.flow }.collectAsState(initial = emptyList())
+    val history by remember { app.searchHistory.flow }.collectAsStateWithLifecycle(initialValue = emptyList())
     // Écriture dans la portée de l'app : cet écran peut disparaître dès qu'un résultat est ouvert.
     fun saveSearch(text: String) { app.scope.launch { app.searchHistory.add(text) } }
 

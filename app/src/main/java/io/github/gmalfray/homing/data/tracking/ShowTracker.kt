@@ -94,7 +94,7 @@ class ShowTracker(
     /** Titres dont cet appareil s'occupe : ceux du compte sur le service, sinon ceux du magasin local. */
     private suspend fun followed(s: AppSettings): List<TrackedShow> {
         if (!s.trackingReady) return store.current()
-        return api.list(s).filter { it.owner == s.trackingAccount }.map {
+        return repo.serviceList(s).filter { it.owner == s.trackingAccount }.map {
             TrackedShow(
                 key = it.key, title = it.title, tmdbId = it.tmdbId, tmdbPoster = it.poster, addedAt = it.addedAt, baselinePending = it.baselinePending,
                 known = it.known, lastCheck = it.lastCheck, lastMessage = it.lastMessage,
@@ -119,6 +119,7 @@ class ShowTracker(
         val baselinePending = step.restart || show.baselinePending && (step.failure != null || !s.indexerReady || !s.delugeReady)
         val lastCheck = if (step.checked) now() else null
         if (s.trackingReady) {
+            repo.forgetList()
             runCatching { api.reportState(s, show.key, step.added.ifEmpty { null }, baselinePending, lastCheck, step.message) }
                 .reported("Téléchargement auto · envoi de l'état")
         } else {

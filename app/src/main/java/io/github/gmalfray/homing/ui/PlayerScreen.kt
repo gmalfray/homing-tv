@@ -298,7 +298,9 @@ private fun ExoPlayer.playing(sound: SoundTweaks) = PlayingFormat(
 
 private const val FACTS_MS = 1_000L
 private const val SOUND_SWITCH_MS = 150L
-private const val RESERVE_CHECK_MS = 250L
+private const val RESERVE_CHECK_MS = 500L
+/** Contrôles cachés : écart de position au-delà duquel l'écran du lecteur est mis à jour. */
+private const val HIDDEN_POSITION_MS = 5_000L
 private const val LOADED_CHECK_MS = 500L
 private const val STOP_TRIES = 20
 private const val STOP_RETRY_MS = 15_000L
@@ -896,16 +898,22 @@ private fun Playback(
         if (settings.introDbKey.isNotBlank() && current.introMarker == null && duration in INTRO_FILE_MS && app.introDb.knows(episode, show)) unmarkedShow = show
     }
 
-    // Suivi de la position + auto-skip du générique quand l'épisode arrive par enchaînement.
-    LaunchedEffect(current.ratingKey) {
+    // Suivi de la position + auto-skip du générique quand l'épisode arrive par enchaînement. Chaque nouvelle position
+    // redessine l'écran du lecteur : contrôles cachés, elle n'est notée que toutes les 5 s, ou quand un générique à
+    // passer commence ou finit. Rien ne tourne quand l'app n'est plus à l'écran.
+    WhileVisibleEffect(current.ratingKey) {
         while (true) {
             delay(500)
             if (scrubbing) continue
-            positionMs = player.currentPosition
+            val pos = player.currentPosition
+            val shown = controlsVisible || marking != null || showFacts
+            if (shown || kotlin.math.abs(pos - positionMs) >= HIDDEN_POSITION_MS ||
+                current.skippableAt(pos, durationMs) != current.skippableAt(positionMs, durationMs)
+            ) positionMs = pos
             if (durationMs <= 0) durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
             if (autoSkipIntro && !introSkipped) {
                 val intro = current.introMarker
-                if (intro != null && positionMs >= intro.start && positionMs < intro.end - 500) {
+                if (intro != null && pos >= intro.start && pos < intro.end - 500) {
                     player.seekTo(intro.end)
                     positionMs = intro.end
                     introSkipped = true
@@ -963,11 +971,12 @@ private fun Playback(
     // Fin de l'épisode : carte « Prochain épisode », décompte, puis enchaînement. Générique connu : tout part de lui.
     // Estimé après la dernière réplique : la carte se montre un moment sans décompte, puis revient dans les dernières
     // secondes, pour ne couper aucune scène. En pause, le décompte attend aussi.
-    LaunchedEffect(current.ratingKey, nextEp) {
-        val following = nextEp ?: return@LaunchedEffect
+    // Carte cachée, un relevé par seconde suffit ; affichée, le décompte suit au quart de seconde.
+    WhileVisibleEffect(current.ratingKey, nextEp) {
+        val following = nextEp ?: return@WhileVisibleEffect
         var shownAt = -1L
         while (true) {
-            delay(250)
+            delay(if (upNextVisible) 250 else 1000)
             val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: continue
             val pos = player.currentPosition
             val leavesAt = current.upNextStart(dur)
@@ -987,7 +996,7 @@ private fun Playback(
             val left = minOf(shownAt + UP_NEXT_MS, dur) - pos
             upNextVisible = true
             countdown = (left / 1000L).toInt().coerceAtLeast(0)
-            if (left <= 800) { follow(following); return@LaunchedEffect }
+            if (left <= 800) { follow(following); return@WhileVisibleEffect }
         }
     }
 

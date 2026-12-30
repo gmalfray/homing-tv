@@ -234,17 +234,21 @@ internal suspend fun loadReviewsAndRelated(app: HomingApp, kind: MediaKind, id: 
     }
 
 /**
- * Traduit chaque avis en français (Workers AI via le service de suivi) et le donne à [show] dès qu'il est prêt.
- * Un appel par avis : un avis long ou en échec ne retient pas les autres.
+ * Traduit les avis en français (Workers AI via le service de suivi) et donne à [show] chacun de ceux qui ont changé.
+ * Une seule demande pour tous les avis d'une fiche (par paquets de [TRANSLATE_BATCH]) : le service les traduit en
+ * parallèle et garde ses traductions, donc une fiche rouverte coûte une demande au lieu d'une par avis.
  */
 internal suspend fun translateReviews(app: HomingApp, raw: List<TmdbReview>, source: String, show: (TmdbReview) -> Unit) =
     kotlinx.coroutines.coroutineScope {
         val settings = app.settings.current()
-        if (settings.trackingReady) raw.forEach { review ->
+        if (settings.trackingReady) raw.chunked(io.github.gmalfray.homing.data.tracking.TRANSLATE_BATCH).forEach { batch ->
             launch {
-                val french = runCatching { app.trackingApi.translate(settings, review.content) }
-                    .reported("$source · Traduction des avis").getOrNull()?.withoutEmphasis()
-                if (french != null && french.trim() != review.content.trim()) show(review.copy(content = french, original = review.content))
+                val french = runCatching { app.trackingApi.translateAll(settings, batch.map { it.content }) }
+                    .reported("$source · Traduction des avis").getOrNull() ?: return@launch
+                batch.zip(french).forEach { (review, text) ->
+                    val clean = text.withoutEmphasis()
+                    if (clean.trim() != review.content.trim()) show(review.copy(content = clean, original = review.content))
+                }
             }
         }
     }

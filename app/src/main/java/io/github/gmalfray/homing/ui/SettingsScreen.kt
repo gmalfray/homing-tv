@@ -1380,7 +1380,9 @@ private fun io.github.gmalfray.homing.HomingApp.log(which: DiagLog) = when (whic
 private fun CrashLogPanel(which: DiagLog = DiagLog.Crashes) {
     val app = LocalApp.current
     val log = app.log(which)
-    var entries by remember { mutableStateOf(log.entries()) }
+    // Lu sur le disque hors du fil de l'interface : l'écran s'affiche sans l'attendre.
+    var entries by remember { mutableStateOf(emptyList<CrashLog.Entry>()) }
+    LaunchedEffect(log) { entries = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { log.entries() } }
     var showing by remember { mutableStateOf(false) }
     Panel(which.title, logSummary(entries, which)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1396,7 +1398,9 @@ private fun CrashLogPanel(which: DiagLog = DiagLog.Crashes) {
 private fun CrashLogRow(which: DiagLog = DiagLog.Crashes) {
     val app = LocalApp.current
     val log = app.log(which)
-    var entries by remember { mutableStateOf(log.entries()) }
+    // Lu sur le disque hors du fil de l'interface : l'écran s'affiche sans l'attendre.
+    var entries by remember { mutableStateOf(emptyList<CrashLog.Entry>()) }
+    LaunchedEffect(log) { entries = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { log.entries() } }
     var showing by remember { mutableStateOf(false) }
     SettingsGroup {
         SettingRow(Icons.Default.BugReport, which.title, logSummary(entries, which)) {

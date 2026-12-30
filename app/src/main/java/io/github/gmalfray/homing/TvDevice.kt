@@ -10,12 +10,12 @@ import android.provider.Settings
  * Vrai sur une télé, une box ou une clé Android TV. On interroge le système plutôt que la taille de l'écran :
  * un téléphone à l'horizontale ou une tablette sont aussi larges qu'une télé.
  *
- * Builds debug seulement : l'émulateur a un profil téléphone, on y force le mode par
+ * Builds debug et de mesure seulement (Baseline Profile, `-Phoming.debugSigning`) : l'émulateur a un profil téléphone, on y force le mode par
  * `adb shell settings put global homing_tv 1` (0 pour forcer le téléphone, `delete` pour revenir au système),
  * puis en relançant l'app.
  */
 internal fun isTvDevice(context: Context): Boolean {
-    if (BuildConfig.DEBUG) {
+    if (BuildConfig.DEBUG || BuildConfig.MEASURE) {
         when (runCatching { Settings.Global.getInt(context.contentResolver, "homing_tv", -1) }.getOrDefault(-1)) {
             0 -> return false
             1 -> return true

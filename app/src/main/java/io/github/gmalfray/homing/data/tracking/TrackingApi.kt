@@ -90,6 +90,15 @@ private data class SessionReply(val account: String = "", val token: String = ""
  * Plex sert une fois à prouver le compte ; le service rend alors une session signée, et ne montre que les
  * séries de ce compte. L'app n'embarque aucun secret.
  */
+/** Ce que le service traduit d'un texte ; au-delà, il le coupe de toute façon. */
+private const val MAX_TRANSLATED = 1600
+
+/** Textes envoyés ensemble : le service en accepte 20, et le corps de la demande reste loin de sa limite. */
+internal const val TRANSLATE_BATCH = 10
+
+/** Le pilote des téléchargements change rarement, et seulement par un choix fait sur un appareil. */
+private const val PILOT_FRESH_MS = 60_000L
+
 class TrackingApi(
     private val http: OkHttpClient,
     /** Les mêmes réglages, tournés vers le service par défaut : là se retrouvent les appareils et les comptes. */
@@ -173,17 +182,28 @@ class TrackingApi(
     }
 
     /** Appareil actuellement déclaré téléchargeur pour ce compte, ou null. */
-    suspend fun downloader(s: AppSettings): RemoteDownloader? =
-        AppJson.decodeFromString<DownloaderEnvelope>(send(s, Request.Builder().url(url(s, "downloader")))).downloader
+    suspend fun downloader(s: AppSettings): RemoteDownloader? {
+        val account = "${s.trackingService}|${s.trackingAccount}"
+        // Les Réglages l'affichent à chaque ouverture, et l'app le lit au démarrage : une réponse récente suffit.
+        pilot?.takeIf { it.first == account && System.currentTimeMillis() - it.second < PILOT_FRESH_MS }?.let { return it.third }
+        return AppJson.decodeFromString<DownloaderEnvelope>(send(s, Request.Builder().url(url(s, "downloader")))).downloader
+            .also { pilot = Triple(account, System.currentTimeMillis(), it) }
+    }
+
+    /** Dernier pilote lu, pour quel compte et quand. Oublié dès que cet appareil en change. */
+    @Volatile private var pilot: Triple<String, Long, RemoteDownloader?>? = null
 
     /** Déclare cet appareil comme téléchargeur du compte (le dernier arrivé l'emporte). */
-    suspend fun registerDownloader(s: AppSettings, deviceId: String, deviceLabel: String?): RemoteDownloader? =
-        AppJson.decodeFromString<DownloaderEnvelope>(
+    suspend fun registerDownloader(s: AppSettings, deviceId: String, deviceLabel: String?): RemoteDownloader? {
+        pilot = null
+        return AppJson.decodeFromString<DownloaderEnvelope>(
             send(s, Request.Builder().url(url(s, "downloader")).put(body(DownloaderBody(deviceId, deviceLabel)))),
         ).downloader
+    }
 
     /** Retire cet appareil comme téléchargeur (le service ne retire que si c'est bien lui). */
     suspend fun clearDownloader(s: AppSettings, deviceId: String) {
+        pilot = null
         send(s, Request.Builder().url(url(s, "downloader")).delete(body(DownloaderBody(deviceId))))
     }
 
@@ -241,9 +261,19 @@ class TrackingApi(
      * Traduit une critique TMDb en français via le service central (Workers AI), avec cache côté serveur.
      * Plafond du jour atteint : le service rend le texte d'origine.
      */
-    suspend fun translate(s: AppSettings, text: String): String =
-        AppJson.decodeFromString<TranslateResult>(send(s, Request.Builder().url(url(s, "translate")).post(body(TranslateBody(listOf(text))))))
-            .translations.firstOrNull() ?: text
+    suspend fun translate(s: AppSettings, text: String): String = translateAll(s, listOf(text)).first()
+
+    /**
+     * Plusieurs textes en une seule demande : le service les traduit en parallèle. Rendus dans le même ordre, chacun
+     * dans sa langue d'origine si le service ne l'a pas traduit. Tronqués à ce que le service garde de toute façon.
+     */
+    suspend fun translateAll(s: AppSettings, texts: List<String>): List<String> {
+        val sent = texts.map { it.take(MAX_TRANSLATED) }
+        val answer = AppJson.decodeFromString<TranslateResult>(send(s, Request.Builder().url(url(s, "translate")).post(body(TranslateBody(sent)))))
+            .translations
+        // Rendu tel qu'envoyé (plafond du jour, panne) : le texte d'origine, entier.
+        return texts.mapIndexed { i, text -> answer.getOrNull(i)?.takeUnless { it == sent[i] } ?: text }
+    }
 }
 
 /** Préférences communes telles que le service les garde. [rev] vaut 0 tant qu'aucune télé n'en a envoyé. */
