@@ -44,7 +44,6 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.gmalfray.homing.data.launcher.SystemNotice
-import io.github.gmalfray.homing.data.launcher.SystemNotices
 
 // --- Notifications du système : cloche de la barre du haut et liste ---
 

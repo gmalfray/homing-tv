@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Homing
+Comment=Tes films et séries Plex
+Exec=Homing
+Icon=homing
+Categories=AudioVideo;Video;Player;
+StartupWMClass=io-github-gmalfray-homing-MainKt

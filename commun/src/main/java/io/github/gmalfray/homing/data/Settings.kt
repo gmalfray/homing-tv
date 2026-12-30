@@ -190,6 +190,8 @@ data class AppSettings(
 class SettingsStore(
     private val store: DataStore<Preferences>,
     private val cipher: SecretCipher,
+    /** Rôle d'un appareil neuf : prend-il en charge les téléchargements automatiques ? */
+    private val downloaderByDefault: Boolean = true,
 ) {
     private object Keys {
         val clientId = stringPreferencesKey("client_id")
@@ -380,7 +382,7 @@ class SettingsStore(
         trackingUrl = prefs[Keys.trackingUrl].orEmpty(),
         trackingUrlShared = prefs[Keys.trackingUrlShared] ?: true,
         trackingSession = secret(prefs, Keys.trackingSession),
-        downloaderDevice = prefs[Keys.downloaderDevice] ?: true,
+        downloaderDevice = prefs[Keys.downloaderDevice] ?: downloaderByDefault,
         homeOverride = prefs[Keys.homeOverride] ?: false,
         pinnedApps = prefs[Keys.pinnedApps]?.split("\n")?.filter { it.isNotBlank() },
         hiddenApps = prefs[Keys.hiddenApps].orEmpty().split("\n").filter { it.isNotBlank() }.toSet(),

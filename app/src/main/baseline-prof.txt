@@ -1,0 +1,8 @@
+# Code du démarrage déplacé dans commun/ après le dernier relevé (app/src/release/generated/baselineProfiles).
+# À retirer quand le relevé est refait : il les contiendra.
+HSPLio/github/gmalfray/homing/AppNavKt;->**(**)**
+HSPLio/github/gmalfray/homing/AppNavKt$**;->**(**)**
+HSPLio/github/gmalfray/homing/HomingCore;->**(**)**
+HSPLio/github/gmalfray/homing/HomingCore$**;->**(**)**
+HSPLio/github/gmalfray/homing/HomingParts;->**(**)**
+HSPLio/github/gmalfray/homing/ui/PlatformKt;->**(**)**

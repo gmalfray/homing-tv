@@ -58,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -330,16 +329,6 @@ private val HERO_BOTTOM_FADE by lazy { fade(vertical = true) { smooth(0.02f, 0.7
 private fun Modifier.lifted(part: Float) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height) { placeable.place(0, -(placeable.height * part).roundToInt()) }
-}
-
-/** Image de fond en plein écran, sous un voile sombre : elle passe derrière tout l'écran de recherche. */
-@Composable
-internal fun VeiledBackdrop(url: String?) {
-    Box(Modifier.fillMaxSize().background(TvPalette.Background)) {
-        BackdropImage(url)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvPalette.Background, 0.45f to TvPalette.Background.copy(alpha = 0.85f), 1f to TvPalette.Background.copy(alpha = 0.2f))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to TvPalette.Background.copy(alpha = 0.4f), 0.35f to Color.Transparent, 0.8f to TvPalette.Background)))
-    }
 }
 
 /** Durée du direct qui compte pour un passage : à peu près celle d'une bande-annonce. */

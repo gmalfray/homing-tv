@@ -104,6 +104,21 @@ le `versionCode` doit toujours croître, sinon elle est refusée. Pour rejouer s
 Les versions `-beta` et `-rc` sont publiées comme pré-versions, que l'adresse `releases/latest` ignore. Seule exception : les
 bêtas de la 1.0.0 sortent comme des versions normales, car il n'y a encore rien d'autre à installer.
 
+## Version ordinateur
+
+Chaque paquet se fabrique sur le système qu'il vise, avec un JDK 17 complet (Temurin de préférence).
+
+| Système | Commande | Résultat |
+|---------|----------|----------|
+| Linux | `HOMING_VERSION_NAME=1.0.0 desktop/paquet/appimage.sh` | `desktop/build/paquet/homing-1.0.0-x86_64.AppImage` |
+| Windows | `./gradlew :desktop:packageMsi` | `desktop/build/compose/binaries/main/msi/` |
+| macOS (puce Apple) | `./gradlew :desktop:packageDmg` | `desktop/build/compose/binaries/main/dmg/` |
+
+Le lecteur demande un Linux assez récent (glibc 2.38 : Ubuntu 24.04, Debian 13, Fedora 39 ou plus). Les paquets Windows et
+macOS ne sont pas signés : le système affiche un avertissement au premier lancement.
+
+`HOMING_DIR=/un/dossier` range les réglages et le cache ailleurs, pour un essai sans toucher à son Homing habituel.
+
 ## Un seul APK pour l'app et le launcher
 
 Le projet produit **un seul APK** : il contient l'application (`MainActivity`) et le launcher
