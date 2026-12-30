@@ -1,0 +1,84 @@
+name: Ordinateur
+
+# Paquets de la version ordinateur, chacun fabriqué puis lancé une fois sur le système qu'il vise.
+# Compile aussi du code de pull request non relu : aucun secret ici, et jamais pull_request_target.
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths: [ 'desktop/**', '.github/workflows/ordinateur.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ordinateur-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  paquet:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-24.04, windows-2025, macos-15 ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Cache libre (MIT) : celui par défaut est un composant propriétaire, soumis aux conditions de Gradle.
+          cache-provider: basic
+
+      - name: Paquet Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq squashfs-tools xvfb imagemagick libgl1 libpulse0 libasound2t64
+          desktop/paquet/appimage.sh paquet
+
+      - name: Paquet Windows
+        if: runner.os == 'Windows'
+        run: |
+          ./gradlew :desktop:packageMsi --stacktrace
+          mkdir -p paquet && cp desktop/build/compose/binaries/main/msi/*.msi paquet/
+
+      - name: Paquet macOS
+        if: runner.os == 'macOS'
+        run: |
+          ./gradlew :desktop:packageDmg --stacktrace
+          mkdir -p paquet && cp desktop/build/compose/binaries/main/dmg/*.dmg paquet/
+
+      # La fenêtre doit rester ouverte 25 secondes ; la capture montre ce qu'elle affiche.
+      - name: Premier lancement
+        env:
+          HOMING_DIR: ${{ github.workspace }}/essai
+        run: desktop/paquet/essai.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: capture-${{ runner.os }}
+          path: capture/
+          retention-days: 7
+
+      # Paquet seulement au lancement à la main, jamais pour une pull request : personne ne doit installer un
+      # Homing non relu.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: homing-${{ runner.os }}
+          path: paquet/
+          if-no-files-found: error
+          retention-days: 7
