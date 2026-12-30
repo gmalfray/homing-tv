@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -403,6 +405,8 @@ private fun PhoneSettings(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            // Lignes de largeur lisible dans une fenêtre d'ordinateur ; rien ne change sur Android.
+            .then(if (ON_COMPUTER) Modifier.wrapContentWidth().widthIn(max = 840.dp) else Modifier)
             .padding(horizontal = LocalScreenPadding.current, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -436,10 +440,12 @@ private fun PhoneSettings(
         SettingsGroup {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { SubtitleLookChoices(settings) }
         }
-        GroupHeader("Cache de lecture")
-        SettingsGroup {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ReserveChoice(settings)
+        if (!ON_COMPUTER) {
+            GroupHeader("Cache de lecture")
+            SettingsGroup {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ReserveChoice(settings)
+                }
             }
         }
         GroupHeader("Épisodes à la suite")
@@ -450,8 +456,10 @@ private fun PhoneSettings(
         }
         GroupHeader(INTRO_KEY_TITLE)
         IntroKeyGroup(settings) { save -> edit("Clé API de TheIntroDB", settings.introDbKey, secret = true, save) }
-        GroupHeader("Commander la télé")
-        TvLinksGroup(settings)
+        if (!ON_COMPUTER) {
+            GroupHeader("Commander la télé")
+            TvLinksGroup(settings)
+        }
 
         SectionTitle(SettingsSection.DOWNLOADS.title)
         GroupHeader("Téléchargements auto")

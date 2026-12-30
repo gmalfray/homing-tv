@@ -52,7 +52,6 @@ sourceSets.main {
 // Polices de l'app, prises là où elles sont déjà.
 tasks.processResources {
     from("../app/src/main/res/font") { into("font") }
-    from("../app/src/main/res/drawable-nodpi") { into("drawable") }
 }
 
 kotlin {

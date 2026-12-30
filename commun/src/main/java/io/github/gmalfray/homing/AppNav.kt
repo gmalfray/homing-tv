@@ -292,7 +292,7 @@ internal fun AppNav(startRoute: String?, fromLauncher: Boolean, onLeave: () -> U
                 else -> io.github.gmalfray.homing.ui.CenterMessage("Cette bibliothèque n'est plus disponible.")
             }
         }
-        composable("details/{id}") { entry ->
+        composable("details/{id}") { entry -> WideDetails {
             DetailsScreen(
                 settings = settings,
                 ratingKey = entry.argument("id").orEmpty(),
@@ -302,7 +302,7 @@ internal fun AppNav(startRoute: String?, fromLauncher: Boolean, onLeave: () -> U
                 onOpenActor = { nav.navigate(Routes.actor(it)) },
                 onOpenDiscover = { kind, id -> nav.navigate(Routes.discoverDetails(kind.path, id)) },
             )
-        }
+        } }
         composable("player/{id}/{resume}?shuffle={shuffle}") { entry ->
             PlayerScreen(
                 settings = settings,
@@ -343,7 +343,7 @@ internal fun AppNav(startRoute: String?, fromLauncher: Boolean, onLeave: () -> U
         composable(Routes.UPCOMING) {
             UpcomingScreen(settings, scaffold, onOpen = { kind, id -> nav.navigate(Routes.discoverDetails(kind.path, id)) })
         }
-        composable("discover/{kind}/{id}") { entry ->
+        composable("discover/{kind}/{id}") { entry -> WideDetails {
             val kind = MediaKind.entries.firstOrNull { it.path == entry.argument("kind") } ?: MediaKind.MOVIE
             val id = entry.argument("id")?.toIntOrNull() ?: 0
             DiscoverDetailsScreen(
@@ -354,14 +354,14 @@ internal fun AppNav(startRoute: String?, fromLauncher: Boolean, onLeave: () -> U
                 onOpenActor = { nav.navigate(Routes.actor(it)) },
                 onOpen = { k, i -> nav.navigate(Routes.discoverDetails(k.path, i)) },
             )
-        }
-        composable("actor/{name}") { entry ->
+        } }
+        composable("actor/{name}") { entry -> WideDetails {
             ActorScreen(
                 settings = settings,
                 name = entry.argument("name").orEmpty(),
                 onOpenTitle = { kind, id -> nav.navigate(Routes.discoverDetails(kind.path, id)) },
             )
-        }
+        } }
         composable(Routes.TRACKING) {
             TrackingScreen(settings, scaffold, onOpenLibrary = openItem, onOpenDiscover = { kind, id -> nav.navigate(Routes.discoverDetails(kind.path, id)) })
         }
@@ -427,5 +427,15 @@ internal fun AppNav(startRoute: String?, fromLauncher: Boolean, onLeave: () -> U
         )
     }
     }
+    }
+}
+
+/** Fiche dans une fenêtre large d'ordinateur : la mise en page de la télé, celle du téléphone y serait étirée. */
+@Composable
+private fun WideDetails(content: @Composable () -> Unit) {
+    if (io.github.gmalfray.homing.ui.wideWindow()) {
+        CompositionLocalProvider(io.github.gmalfray.homing.ui.LocalIsPhone provides false, io.github.gmalfray.homing.ui.LocalScreenPadding provides 48.dp, content = content)
+    } else {
+        content()
     }
 }
