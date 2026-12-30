@@ -10,14 +10,14 @@
      ce qui evite le spinner de chargement YouTube sur une zone noire. Pendant le tampon, l'image hero
      reste visible dessous. */
   /* L'app donne a la page la place exacte de l'image, en 16/9 : la video y est entiere, sans rognage.
-     Cadre 1,47 fois plus grand, puis reduit d'autant : YouTube dessine ses icones et son titre a taille fixe, donc
-     ceux qu'il pose au depart deviennent 1,47 fois plus petits. L'image garde sa taille.
+     Cadre 1,8 fois plus grand, puis reduit d'autant : YouTube dessine ses icones et son titre a taille fixe, donc
+     ceux qu'il pose au depart deviennent 1,8 fois plus petits. L'image garde sa taille.
      Pas plus grand : YouTube choisit la qualite d'apres la taille du cadre, et ne laisse rien d'autre la regler.
-     1,47 fois 912 points font 1344, comme quand l'apercu occupait tout l'ecran. Mesure du 28/12/2026 (Chrome, ecran
+     1,8 fois 749 points font 1348, comme quand l'apercu occupait tout l'ecran. Mesure du 28/12/2026 (Chrome, ecran
      1080p) : 1080p jusqu'a 1440, de la 4K a partir de 1680. L'image n'y gagne rien, et la box manque de memoire au
      point de fermer d'autres applications. */
-  #player { position: fixed; left: -23.7%; top: -23.7%; width: 147.4%; height: 147.4%; opacity: 0;
-            transition: opacity 400ms ease; transform: scale(0.678426); transform-origin: center center; pointer-events: none; }
+  #player { position: fixed; left: -40%; top: -40%; width: 180%; height: 180%; opacity: 0;
+            transition: opacity 400ms ease; transform: scale(0.555556); transform-origin: center center; pointer-events: none; }
   #player.ready { opacity: 1; }
 </style>
 </head>

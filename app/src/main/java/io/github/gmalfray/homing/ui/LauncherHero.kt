@@ -92,8 +92,8 @@ private val HERO_HEIGHT = 230.dp
 /** Part de l'écran laissée au texte : au-delà, il passerait sur la partie claire de l'image (voir [LauncherBackdrop]). */
 private const val HERO_TEXT_WIDTH = 0.48f
 
-/** Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : elle s'éteint sous le résumé à gauche et en haut des vignettes. */
-private const val HERO_IMAGE_WIDTH = 0.95f
+/** Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : elle s'éteint sous le résumé à gauche et vers les vignettes en bas. */
+private const val HERO_IMAGE_WIDTH = 0.78f
 
 /**
  * Part de la hauteur de l'image poussée au-dessus de l'écran : YouTube y écrit le titre de la vidéo et le nom de la
@@ -263,7 +263,8 @@ internal fun LauncherBackdrop(
             HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
             Box(Modifier.fillMaxSize().background(HERO_SIDE_FADE))
             // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
-            Box(Modifier.fillMaxSize().background(HERO_TOP_AND_BOTTOM_FADE))
+            Box(Modifier.fillMaxWidth().fillMaxHeight(HERO_TOP_PART).background(HERO_TOP_FADE))
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(HERO_BOTTOM_PART).background(HERO_BOTTOM_FADE))
             // La dernière ligne du dégradé laissait passer un filet clair.
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(night))
         }
@@ -281,18 +282,26 @@ private fun softFade(from: Float, to: Float, startAlpha: Float, endAlpha: Float)
         (from + (to - from) * t) to TvPalette.Background.copy(alpha = startAlpha + (endAlpha - startAlpha) * eased)
     }
 
-private const val FADE_STEPS = 10
+// Peu de couleurs par dégradé : au-delà de huit intervalles, la carte graphique passe par une texture de plus.
+private const val FADE_STEPS = 4
 
 // Calculés une fois : rien à refaire quand l'accueil se redessine.
 // La gauche de l'image passe sous le texte : elle y reste noire, et le milieu de l'image est clair.
-private val HERO_SIDE_FADE = Brush.horizontalGradient(0f to TvPalette.Background, *softFade(0.34f, 0.58f, 1f, 0f))
-private val HERO_TOP_AND_BOTTOM_FADE = Brush.verticalGradient(
+private val HERO_SIDE_FADE = Brush.horizontalGradient(0f to TvPalette.Background, *softFade(0.2f, 0.49f, 1f, 0f))
+
+// Le haut et le bas ont chacun leur bande, pour ne pas repeindre le milieu de l'image pour rien.
+private const val HERO_TOP_PART = 0.4f
+private const val HERO_BOTTOM_PART = 0.5f
+
+private val HERO_TOP_FADE = Brush.verticalGradient(
     0f to TvPalette.Background,
     // Noir jusqu'après la bande du haut des films en 2,39:1, pour la même raison qu'en bas.
-    *softFade(0.13f, 0.2f, 1f, 0.8f),
-    *softFade(0.21f, 0.34f, 0.8f, 0f),
+    0.13f / HERO_TOP_PART to TvPalette.Background,
+    *softFade(0.22f / HERO_TOP_PART, 1f, 0.8f, 0f),
+)
+private val HERO_BOTTOM_FADE = Brush.verticalGradient(
     // Fini avant la bande noire des films en 2,39:1, qui commence à 0,87 : leur image s'y arrête net.
-    *softFade(0.54f, 0.86f, 0f, 1f),
+    *softFade(0.08f, 0.72f, 0f, 1f),
     1f to TvPalette.Background,
 )
 
