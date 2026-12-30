@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
@@ -52,6 +53,7 @@ sourceSets.main {
 // Polices de l'app, prises là où elles sont déjà.
 tasks.processResources {
     from("../app/src/main/res/font") { into("font") }
+    from("paquet/homing.png")
 }
 
 kotlin {
@@ -81,6 +83,8 @@ dependencies {
     implementation("org.openani.mediamp:mediamp-api:0.7.1")
     implementation("org.openani.mediamp:mediamp-mpv:0.7.1")
     runtimeOnly("org.openani.mediamp:mediamp-mpv-runtime-$mpvTarget:0.7.1")
+    // Déjà apporté par le lecteur. Sert à garder l'écran allumé sous Windows.
+    implementation("net.java.dev.jna:jna:5.13.0")
     implementation("androidx.datastore:datastore-preferences-core:1.3.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
@@ -92,4 +96,32 @@ tasks.register("assembleDebug") { dependsOn("classes") }
 
 compose.desktop.application {
     mainClass = "io.github.gmalfray.homing.MainKt"
+    nativeDistributions {
+        packageName = "Homing"
+        // Modules de Java en plus de ceux de Compose (liste donnée par la tâche suggestRuntimeModules).
+        modules("java.instrument", "jdk.unsupported")
+        // Les systèmes n'acceptent que des nombres : « 1.0.0-beta5 » devient « 1.0.0 » pour eux, l'app garde le nom complet.
+        // Le Mac refuse une version qui commence par 0 : une compilation d'essai devient 1.0.0.
+        packageVersion = versionLabel.substringBefore('-').takeUnless { it.startsWith("0.") } ?: "1.0.0"
+        // Chaque système ne fabrique que ses propres paquets. Linux : voir paquet/appimage.sh.
+        targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
+        description = "Tes films et séries Plex"
+        vendor = "gmalfray"
+        licenseFile.set(rootProject.file("LICENSE"))
+        linux { iconFile.set(project.file("paquet/homing.png")) }
+        windows {
+            iconFile.set(project.file("paquet/homing.ico"))
+            // Installé pour cet utilisateur, sans mot de passe d'administrateur.
+            perUserInstall = true
+            menu = true
+            menuGroup = "Homing"
+            shortcut = true
+            // Ne jamais changer : c'est ce qui fait remplacer l'ancienne version par la nouvelle.
+            upgradeUuid = "9b54881e-40c3-4429-a8aa-da36088fa1b4"
+        }
+        macOS {
+            iconFile.set(project.file("paquet/homing.icns"))
+            bundleID = "io.github.gmalfray.homing"
+        }
+    }
 }

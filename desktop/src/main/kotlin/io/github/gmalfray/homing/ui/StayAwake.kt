@@ -2,6 +2,7 @@ package io.github.gmalfray.homing.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import com.sun.jna.Function
 import io.github.gmalfray.homing.Os
 import io.github.gmalfray.homing.system
 
@@ -9,13 +10,22 @@ import io.github.gmalfray.homing.system
 @Composable
 internal fun StayAwake(active: Boolean) {
     DisposableEffect(active) {
+        // Windows retient la demande par fil d'exécution : celui de l'écran, qui dure autant que Homing.
+        if (system == Os.WINDOWS && active) windowsAwake(true)
         val guard = if (active) awakeCommand() else null
         onDispose {
+            if (system == Os.WINDOWS && active) windowsAwake(false)
             // Le programme en lance un autre : les deux s'arrêtent.
             guard?.descendants()?.forEach { it.destroy() }
             guard?.destroy()
         }
     }
+}
+
+private fun windowsAwake(on: Boolean) {
+    // ES_CONTINUOUS, plus ES_SYSTEM_REQUIRED et ES_DISPLAY_REQUIRED tant que la vidéo tourne.
+    val flags = 0x80000000.toInt() or if (on) 0x3 else 0
+    runCatching { Function.getFunction("kernel32", "SetThreadExecutionState").invokeInt(arrayOf(flags)) }
 }
 
 /** Programme du système qui garde l'écran allumé tant qu'il tourne, et s'arrête avec Homing. Null s'il n'y en a pas. */

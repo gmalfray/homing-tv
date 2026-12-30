@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.decodeToImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -63,7 +65,11 @@ fun main() {
         val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = DpSize(1280.dp, 800.dp))
         val frame = remember { WindowFrame(state) }
         val back = remember { BackStack() }
+        val icon = remember {
+            BitmapPainter(HomingApp::class.java.getResourceAsStream("/homing.png")!!.use { it.readAllBytes() }.decodeToImageBitmap())
+        }
         Window(
+            icon = icon,
             onCloseRequest = ::exitApplication,
             state = state,
             title = "Homing",
