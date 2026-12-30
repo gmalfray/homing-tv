@@ -261,14 +261,37 @@ internal fun LauncherBackdrop(
             var wanted by remember(preview) { mutableStateOf(!held) }
             LaunchedEffect(preview, held) { if (!held) wanted = true }
             HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to night, 0.12f to night.copy(alpha = 0.8f), 0.36f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(HERO_SIDE_FADE))
             // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to night.copy(alpha = 0.9f), 0.29f to night.copy(alpha = 0.8f), 0.5f to Color.Transparent, 0.8f to Color.Transparent, 1f to night)))
+            Box(Modifier.fillMaxSize().background(HERO_TOP_AND_BOTTOM_FADE))
             // La dernière ligne du dégradé laissait passer un filet clair.
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(night))
         }
     }
 }
+
+/**
+ * Fondu vers le noir entre [from] et [to], en pente douce aux deux bouts : un dégradé droit laisse voir une ligne là où
+ * il commence et là où il finit.
+ */
+private fun softFade(from: Float, to: Float, startAlpha: Float, endAlpha: Float): Array<Pair<Float, Color>> =
+    Array(FADE_STEPS + 1) { i ->
+        val t = i / FADE_STEPS.toFloat()
+        val eased = t * t * (3 - 2 * t)
+        (from + (to - from) * t) to TvPalette.Background.copy(alpha = startAlpha + (endAlpha - startAlpha) * eased)
+    }
+
+private const val FADE_STEPS = 10
+
+// Calculés une fois : rien à refaire quand l'accueil se redessine.
+private val HERO_SIDE_FADE = Brush.horizontalGradient(*softFade(0f, 0.42f, 1f, 0f))
+private val HERO_TOP_AND_BOTTOM_FADE = Brush.verticalGradient(
+    0f to TvPalette.Background.copy(alpha = 0.9f),
+    *softFade(0.27f, 0.47f, 0.8f, 0f),
+    // Fini avant la bande noire des films en 2,39:1, qui commence à 0,87 : leur image s'y arrête net.
+    *softFade(0.52f, 0.86f, 0f, 1f),
+    1f to TvPalette.Background,
+)
 
 /** Remonte l'élément de [part] de sa hauteur, sans changer sa taille. */
 private fun Modifier.lifted(part: Float) = layout { measurable, constraints ->
