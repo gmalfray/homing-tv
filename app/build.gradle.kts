@@ -93,6 +93,9 @@ android {
         compose = true
         buildConfig = true
     }
+    // Code sans Android, compilé aussi par :desktop. Un dossier partagé plutôt qu'un module : rien ne change dans
+    // l'APK, et le compilateur voit toujours l'app d'un seul tenant.
+    sourceSets.getByName("main").kotlin.directories.add("../commun/src/main/java")
 }
 
 kotlin {

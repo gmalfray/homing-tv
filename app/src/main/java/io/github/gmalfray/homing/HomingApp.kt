@@ -8,6 +8,13 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import io.github.gmalfray.homing.data.tmdb.TmdbItem
 import io.github.gmalfray.homing.data.SettingsStore
+import io.github.gmalfray.homing.data.androidKeystore
+import io.github.gmalfray.homing.data.searchHistoryData
+import io.github.gmalfray.homing.data.seriesTracksData
+import io.github.gmalfray.homing.data.settingsData
+import io.github.gmalfray.homing.data.trackingData
+import io.github.gmalfray.homing.data.versionsData
+import io.github.gmalfray.homing.data.watchlistData
 import io.github.gmalfray.homing.data.SharedPrefsSync
 import io.github.gmalfray.homing.data.prefsChanged
 import io.github.gmalfray.homing.data.reported
@@ -102,7 +109,7 @@ class HomingApp : Application(), ImageLoaderFactory {
         private const val LIBRARY_LOOKUP_MS = 3_000L
     }
 
-    val settings by lazy { SettingsStore(this) }
+    val settings by lazy { SettingsStore(settingsData, androidKeystore()) }
 
     /** Adresse du serveur Plex et ses bibliothèques, telles que lues la dernière fois par l'app. */
     var knownLibraries: Pair<String, List<io.github.gmalfray.homing.data.plex.PlexDirectory>>? = null
@@ -137,10 +144,10 @@ class HomingApp : Application(), ImageLoaderFactory {
     var phonePlayer: androidx.media3.common.Player? = null
 
     /** Plantages enregistrés sur l'appareil, consultables dans les Réglages. */
-    val crashLog by lazy { io.github.gmalfray.homing.data.CrashLog.create(this, BuildConfig.VERSION_NAME) }
+    val crashLog by lazy { io.github.gmalfray.homing.data.CrashLog.create(filesDir, BuildConfig.VERSION_NAME, android.os.Build.MODEL) }
 
     /** Erreurs rattrapées (réseau, Plex, Deluge...), qui sinon disparaîtraient sans trace. Mêmes Réglages. */
-    val errorLog by lazy { io.github.gmalfray.homing.data.CrashLog.createErrors(this, BuildConfig.VERSION_NAME) }
+    val errorLog by lazy { io.github.gmalfray.homing.data.CrashLog.createErrors(filesDir, BuildConfig.VERSION_NAME) }
 
     /** Mémoire et trace des bandes-annonces de l'accueil. */
     val previewGuard by lazy { io.github.gmalfray.homing.data.PreviewGuard.create(this) }
@@ -232,16 +239,16 @@ class HomingApp : Application(), ImageLoaderFactory {
     fun scenePictures(url: String): ScenePictures? = if (lowEnd) null else ScenePictures(http, url)
     val weather by lazy { io.github.gmalfray.homing.data.weather.WeatherClient(http) }
     val freeboxTv by lazy { io.github.gmalfray.homing.data.freebox.FreeboxTvClient(http) }
-    val tracking by lazy { TrackingStore(this) }
-    val watchlist by lazy { WatchlistStore(this, PlexWatchlistClient(http) { settings.current() }) }
+    val tracking by lazy { TrackingStore(trackingData) }
+    val watchlist by lazy { WatchlistStore(watchlistData, PlexWatchlistClient(http) { settings.current() }) }
     val apkInstaller by lazy { io.github.gmalfray.homing.data.update.SessionInstaller(this) }
     val updater by lazy {
         io.github.gmalfray.homing.data.update.Updater(http, java.io.File(cacheDir, "update"), BuildConfig.VERSION_NAME, apkInstaller)
     }
     val titleSearch by lazy { TitleSearch(plex, tmdb) }
-    val searchHistory by lazy { SearchHistoryStore(this) }
-    val seriesTracks by lazy { SeriesTracksStore(this) }
-    val versions by lazy { io.github.gmalfray.homing.data.playback.VersionStore(this) }
+    val searchHistory by lazy { SearchHistoryStore(searchHistoryData) }
+    val seriesTracks by lazy { SeriesTracksStore(seriesTracksData) }
+    val versions by lazy { io.github.gmalfray.homing.data.playback.VersionStore(versionsData) }
 
     /** Diffusion vers une télé, par Google Cast ou DLNA. Null sur une télé, qui reçoit mais n'envoie pas. */
     val cast by lazy { if (isTv) null else io.github.gmalfray.homing.data.cast.CastCenter(this, http) }

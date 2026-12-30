@@ -14,6 +14,16 @@ Les APK sortent dans `app/build/outputs/apk/`. Sans keystore, la build release s
 (`app-release-unsigned.apk`) : utile pour un essai, mais ni installable en mise à jour ni
 distribuable.
 
+## Le code commun et la version ordinateur
+
+`commun/` contient le code sans Android : Plex, indexeur, Deluge, TMDb, réglages, téléchargements automatiques. Il est
+compilé deux fois, dans l'app (`:app`) et dans `:desktop`, la future version pour Windows, Linux et macOS. Un fichier de
+`commun/` ne doit rien importer d'Android : la CI le vérifie, car `assembleDebug` compile aussi `:desktop`.
+
+```bash
+./gradlew :desktop:classes          # version ordinateur
+```
+
 ## La signature
 
 Un APK distribué doit être signé par une **clé stable** : c'est elle qui autorise les mises à jour

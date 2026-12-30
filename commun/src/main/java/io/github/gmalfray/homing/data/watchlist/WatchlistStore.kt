@@ -1,11 +1,9 @@
 package io.github.gmalfray.homing.data.watchlist
 
-import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import io.github.gmalfray.homing.data.AppJson
 import io.github.gmalfray.homing.data.plex.PlexWatchlistClient
 import io.github.gmalfray.homing.data.reported
@@ -19,8 +17,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 
-private val Context.watchlistStore by preferencesDataStore(name = "homing_watchlist")
-
 // L'ancienne liste, propre à l'appareil, reste sous la clé « items » : elle n'est ni lue ni envoyée à Plex.
 private val PLEX_ITEMS = stringPreferencesKey("plex_items")
 
@@ -33,8 +29,6 @@ class WatchlistStore(
     private val client: PlexWatchlistClient,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    constructor(context: Context, client: PlexWatchlistClient) : this(context.watchlistStore, client)
-
     // Une lecture et un ajout ne se croisent pas : la liste lue avant l'ajout effacerait le nouveau titre.
     private val lock = Mutex()
     private var refreshedAt = 0L

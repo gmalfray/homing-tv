@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "homing-tv"
 include(":app")
 include(":baselineprofile")
+include(":desktop")

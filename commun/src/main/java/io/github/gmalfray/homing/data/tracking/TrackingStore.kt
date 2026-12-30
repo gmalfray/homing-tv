@@ -1,21 +1,20 @@
 package io.github.gmalfray.homing.data.tracking
 
-import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import io.github.gmalfray.homing.data.AppJson
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.trackingStore by preferencesDataStore(name = "homing_tracking")
 private val SHOWS = stringPreferencesKey("shows")
 
 /** Persiste la liste des séries suivies, sérialisée en JSON. */
-class TrackingStore(private val context: Context) {
+class TrackingStore(private val store: DataStore<Preferences>) {
 
-    val flow: Flow<List<TrackedShow>> = context.trackingStore.data.map { prefs ->
+    val flow: Flow<List<TrackedShow>> = store.data.map { prefs ->
         decode(prefs[SHOWS])
     }
 
@@ -35,7 +34,7 @@ class TrackingStore(private val context: Context) {
     }
 
     private suspend fun write(transform: (List<TrackedShow>) -> List<TrackedShow>) {
-        context.trackingStore.edit { prefs ->
+        store.edit { prefs ->
             prefs[SHOWS] = AppJson.encodeToString(transform(decode(prefs[SHOWS])))
         }
     }
