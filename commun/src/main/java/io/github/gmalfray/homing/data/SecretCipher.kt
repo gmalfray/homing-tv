@@ -1,9 +1,7 @@
 package io.github.gmalfray.homing.data
 
-import java.security.KeyStore
 import java.util.Base64
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
@@ -41,33 +39,7 @@ class SecretCipher(private val keyProvider: () -> SecretKey) {
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_BYTES = 12
         private const val TAG_BITS = 128
-        private const val KEY_ALIAS = "homing_settings_secrets"
 
         fun isEncrypted(stored: String) = stored.startsWith(PREFIX)
-
-        /** Clé AES 256 conservée dans le Keystore Android : elle ne quitte jamais l'appareil. */
-        fun androidKeystore(): SecretCipher {
-            var cached: SecretKey? = null
-            return SecretCipher {
-                cached ?: synchronized(this) { cached ?: loadOrCreateKey().also { cached = it } }
-            }
-        }
-
-        private fun loadOrCreateKey(): SecretKey {
-            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            (store.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-            val spec = android.security.keystore.KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
-                    android.security.keystore.KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build()
-            return KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-                .apply { init(spec) }
-                .generateKey()
-        }
     }
 }

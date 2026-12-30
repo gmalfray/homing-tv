@@ -1,29 +1,28 @@
 package io.github.gmalfray.homing.data.search
 
-import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import io.github.gmalfray.homing.data.AppJson
 import io.github.gmalfray.homing.ui.normalizeTitle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 
-private val Context.searchHistoryStore by preferencesDataStore(name = "homing_search_history")
 private val QUERIES = stringPreferencesKey("queries")
 
 /** Recherches récentes de cet appareil, la dernière en tête. Partagées par l'app et le launcher. */
-class SearchHistoryStore(private val context: Context) {
+class SearchHistoryStore(private val store: DataStore<Preferences>) {
 
-    val flow: Flow<List<String>> = context.searchHistoryStore.data.map { decode(it[QUERIES]) }
+    val flow: Flow<List<String>> = store.data.map { decode(it[QUERIES]) }
 
     suspend fun add(query: String) {
-        context.searchHistoryStore.edit { it[QUERIES] = AppJson.encodeToString(withRecentSearch(decode(it[QUERIES]), query)) }
+        store.edit { it[QUERIES] = AppJson.encodeToString(withRecentSearch(decode(it[QUERIES]), query)) }
     }
 
     suspend fun clear() {
-        context.searchHistoryStore.edit { it.remove(QUERIES) }
+        store.edit { it.remove(QUERIES) }
     }
 
     private fun decode(raw: String?): List<String> =

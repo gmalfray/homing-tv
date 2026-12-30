@@ -1,13 +1,12 @@
 package io.github.gmalfray.homing.data
 
-import android.content.Context
 import io.github.gmalfray.homing.BuildConfig
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import io.github.gmalfray.homing.data.indexer.RecommendLanguage
 import io.github.gmalfray.homing.data.indexer.RecommendPrefs
 import io.github.gmalfray.homing.data.indexer.RecommendQuality
@@ -188,11 +187,9 @@ data class AppSettings(
     }
 }
 
-private val Context.dataStore by preferencesDataStore(name = "homing")
-
 class SettingsStore(
-    private val context: Context,
-    private val cipher: SecretCipher = SecretCipher.androidKeystore(),
+    private val store: DataStore<Preferences>,
+    private val cipher: SecretCipher,
 ) {
     private object Keys {
         val clientId = stringPreferencesKey("client_id")
@@ -253,7 +250,7 @@ class SettingsStore(
         val secrets = listOf(plexAccountToken, plexServerToken, indexerApiKey, delugeUrl, delugePassword, tmdbApiKey, introDbKey, trackingSession, remoteLinks)
     }
 
-    val flow: Flow<AppSettings> = context.dataStore.data.map(::read)
+    val flow: Flow<AppSettings> = store.data.map(::read)
 
     // Dernier état connu, pour que current() le rende sans relire ni remapper DataStore à chaque requête
     // réseau. Mis à jour à la première lecture et à chaque écriture (seul cet objet écrit les réglages).
@@ -278,7 +275,7 @@ class SettingsStore(
      * tels quels : [update] les chiffre au passage. Ne fait rien une fois la migration passée.
      */
     private suspend fun migrateLegacySecrets() {
-        val prefs = context.dataStore.data.first()
+        val prefs = store.data.first()
         val legacy = Keys.secrets.any { key ->
             prefs[key]?.let { it.isNotEmpty() && !SecretCipher.isEncrypted(it) } == true
         }
@@ -287,7 +284,7 @@ class SettingsStore(
 
     suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings {
         var result = AppSettings()
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             result = transform(read(prefs))
             prefs[Keys.clientId] = result.clientId
             prefs[Keys.plexAccountToken] = cipher.encrypt(result.plexAccountToken)

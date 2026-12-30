@@ -1,25 +1,24 @@
 package io.github.gmalfray.homing.data.playback
 
-import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import io.github.gmalfray.homing.data.AppJson
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.plex.PlexItem
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
 
-private val Context.seriesTracksStore by preferencesDataStore(name = "homing_series_tracks")
 private val SERIES = stringPreferencesKey("series")
 
 /** Langue et sous-titres choisis pendant la lecture d'une série, gardés sur cet appareil. Rien n'est envoyé à Plex. */
-class SeriesTracksStore(private val context: Context) {
+class SeriesTracksStore(private val store: DataStore<Preferences>) {
 
-    suspend fun get(series: String): TrackChoice = decode(context.seriesTracksStore.data.first()[SERIES])[series] ?: TrackChoice()
+    suspend fun get(series: String): TrackChoice = decode(store.data.first()[SERIES])[series] ?: TrackChoice()
 
     suspend fun set(series: String, choice: TrackChoice) {
-        context.seriesTracksStore.edit { prefs ->
+        store.edit { prefs ->
             // La série touchée passe en dernier : les plus anciennes tombent au-delà de la limite.
             val kept = (decode(prefs[SERIES]) - series).entries.toList().takeLast(MAX_SERIES - 1).associate { it.toPair() }
             prefs[SERIES] = AppJson.encodeToString(kept + (series to choice))

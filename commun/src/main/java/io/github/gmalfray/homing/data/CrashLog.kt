@@ -1,7 +1,5 @@
 package io.github.gmalfray.homing.data
 
-import android.content.Context
-import android.os.Build
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -20,6 +18,8 @@ class CrashLog(
     private val file: File,
     private val version: String,
     private val maxEntries: Int = MAX_ENTRIES,
+    /** Nom de l'appareil, inscrit avec chaque plantage. */
+    private val device: String = "",
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
 
@@ -38,7 +38,7 @@ class CrashLog(
     fun record(threadName: String, error: Throwable, now: Date = Date()) {
         val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString().trimEnd()
         val date = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.FRANCE).format(now)
-        val entry = "$SEPARATOR$date · v$version · ${Build.MODEL} · fil $threadName\n$trace\n"
+        val entry = "$SEPARATOR$date · v$version · $device · fil $threadName\n$trace\n"
         // On garde les derniers plantages seulement, pour que le fichier reste petit.
         append(entry)
     }
@@ -100,10 +100,9 @@ class CrashLog(
         private const val NOTE_TRACE_LINES = 8
         private const val SEPARATOR = "=== "
 
-        fun create(context: Context, version: String) = CrashLog(File(context.filesDir, "crashes.log"), version)
+        fun create(dir: File, version: String, device: String) = CrashLog(File(dir, "crashes.log"), version, device = device)
 
-        fun createErrors(context: Context, version: String) =
-            CrashLog(File(context.filesDir, "errors.log"), version, MAX_ERRORS)
+        fun createErrors(dir: File, version: String) = CrashLog(File(dir, "errors.log"), version, MAX_ERRORS)
 
         internal fun parse(text: String): List<Entry> =
             text.split("\n$SEPARATOR", SEPARATOR).filter { it.isNotBlank() }.map { block ->
