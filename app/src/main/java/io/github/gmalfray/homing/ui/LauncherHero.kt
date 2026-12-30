@@ -56,7 +56,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,8 +97,11 @@ private val HERO_HEIGHT = 230.dp
 /** Part de l'écran laissée au texte : au-delà, il passerait sur la partie claire de l'image (voir [LauncherBackdrop]). */
 private const val HERO_TEXT_WIDTH = 0.48f
 
-/** Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : elle s'éteint sous le résumé à gauche et vers les vignettes en bas. */
-private const val HERO_IMAGE_WIDTH = 0.78f
+/**
+ * Largeur de l'image du bandeau, en 16/9 dans le coin haut droit : elle s'éteint sous le résumé à gauche et vers les
+ * vignettes en bas. En 1080p, 1504 x 846 pixels tout rond : la page du lecteur se réduit sans pixel à cheval.
+ */
+private const val HERO_IMAGE_WIDTH = 0.7834f
 
 /**
  * Part de la hauteur de l'image poussée au-dessus de l'écran : YouTube y écrit le titre de la vidéo et le nom de la
@@ -272,40 +280,38 @@ internal fun LauncherBackdrop(
 }
 
 /**
- * Fondu vers le noir entre [from] et [to], en pente douce aux deux bouts : un dégradé droit laisse voir une ligne là où
- * il commence et là où il finit.
+ * Voile noir dont l'opacité suit [alphas], à pas égaux entre [from] et [to] : en pente douce aux deux bouts, il ne laisse
+ * voir aucune ligne. Il garde sa première valeur avant et sa dernière après, sans couleur de plus à calculer.
+ * Finir avant le bord : la carte graphique peut noircir le dernier pixel d'un fondu qui s'arrête pile dessus.
  */
-private fun softFade(from: Float, to: Float, startAlpha: Float, endAlpha: Float): Array<Pair<Float, Color>> =
-    Array(FADE_STEPS + 1) { i ->
-        val t = i / FADE_STEPS.toFloat()
-        val eased = t * t * (3 - 2 * t)
-        (from + (to - from) * t) to TvPalette.Background.copy(alpha = startAlpha + (endAlpha - startAlpha) * eased)
-    }
-
-// Quatre intervalles au plus par dégradé : au-delà, le calcul de chaque point s'alourdit pour la carte graphique.
-private const val FADE_STEPS = 3
+private class Fade(
+    private val vertical: Boolean,
+    private val from: Float,
+    private val to: Float,
+    private vararg val alphas: Float,
+) : ShaderBrush() {
+    override fun createShader(size: Size): Shader = LinearGradientShader(
+        from = if (vertical) Offset(0f, size.height * from) else Offset(size.width * from, 0f),
+        to = if (vertical) Offset(0f, size.height * to) else Offset(size.width * to, 0f),
+        colors = alphas.map { TvPalette.Background.copy(alpha = it) },
+    )
+}
 
 // Chaque fondu ne couvre que sa bande, pour ne pas repeindre le milieu de l'image pour rien.
-private const val HERO_SIDE_PART = 0.49f
-private const val HERO_TOP_PART = 0.4f
+private const val HERO_SIDE_PART = 0.5f
+private const val HERO_TOP_PART = 0.41f
 private const val HERO_BOTTOM_PART = 0.46f
 
-// Calculés une fois : rien à refaire quand l'accueil se redessine.
+// Gardés d'un dessin à l'autre : rien à refaire quand l'accueil se redessine. Quatre intervalles au plus par fondu :
+// avec dix, l'émulateur du PC plantait quand il dessinait sans carte graphique.
 // La gauche de l'image passe sous le texte : elle y reste noire, et le milieu de l'image est clair.
-private val HERO_SIDE_FADE = Brush.horizontalGradient(0f to TvPalette.Background, *softFade(0.4f, 1f, 1f, 0f))
-private val HERO_TOP_FADE = Brush.verticalGradient(
-    0f to TvPalette.Background,
-    // Noir jusqu'après la bande du haut des films en 2,39:1, pour la même raison qu'en bas.
-    0.32f to TvPalette.Background,
-    0.59f to TvPalette.Background.copy(alpha = 0.8f),
-    0.85f to TvPalette.Background.copy(alpha = 0.2f),
-    1f to TvPalette.Background.copy(alpha = 0f),
-)
-private val HERO_BOTTOM_FADE = Brush.verticalGradient(
-    // Fini avant la bande noire des films en 2,39:1, qui commence à 0,87 de l'image : elle s'y arrête net.
-    *softFade(0f, 0.7f, 0f, 1f),
-    1f to TvPalette.Background,
-)
+private val HERO_SIDE_FADE = Fade(vertical = false, 0.4f, 0.98f, 1f, 0.84f, 0.5f, 0.16f, 0f)
+
+// Noir jusqu'après la bande du haut des films en 2,39:1, pour la même raison qu'en bas.
+private val HERO_TOP_FADE = Fade(vertical = true, 0.32f, 0.96f, 1f, 0.87f, 0.68f, 0.2f, 0f)
+
+// Fini avant la bande noire des films en 2,39:1, qui commence à 0,87 de l'image : elle s'y arrête net.
+private val HERO_BOTTOM_FADE = Fade(vertical = true, 0.02f, 0.7f, 0f, 0.16f, 0.5f, 0.84f, 1f)
 
 /** Remonte l'élément de [part] de sa hauteur, sans changer sa taille. */
 private fun Modifier.lifted(part: Float) = layout { measurable, constraints ->
