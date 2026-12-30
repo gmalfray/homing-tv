@@ -102,6 +102,9 @@ data class PlexItem(
     val frameRate: Double?
         get() = media.firstOrNull()?.parts?.firstOrNull()?.streams?.firstOrNull { it.streamType == PlexStream.VIDEO }?.frameRate
 
+    /** Plex a reconnu le format du fichier à lire. Il n'en donne aucun pour un fichier vide, abîmé ou tout juste ajouté. */
+    val analyzed get() = media.firstOrNull()?.container != null
+
     val isPlayable get() = type == "movie" || type == "episode"
     val watched get() = (viewCount ?: 0) > 0
 

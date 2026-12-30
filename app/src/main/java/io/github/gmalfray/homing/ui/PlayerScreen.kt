@@ -305,6 +305,10 @@ private const val LOADED_CHECK_MS = 500L
 private const val STOP_TRIES = 20
 private const val STOP_RETRY_MS = 15_000L
 
+/** Vrai si le contenu du fichier n'a été reconnu par aucun lecteur : format inconnu, ou fichier vide ou abîmé. */
+private fun PlaybackException.isUnknownContent() = errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+    errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+
 /** Vrai si la lecture s'est arrêtée faute de connexion : la version convertie par Plex n'y changerait rien. */
 private fun PlaybackException.isConnectionLoss() = errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
     errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT || errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
@@ -398,6 +402,8 @@ private fun Playback(
     var speechEnd by remember { mutableStateOf<Long?>(null) }
     var transcoding by remember { mutableStateOf(false) }
     var convertedWithText by remember { mutableStateOf(false) }
+    // Ni l'appareil ni Plex ne reconnaissent ce fichier : il est sans doute vide ou abîmé.
+    var fileSuspect by remember { mutableStateOf(false) }
     // Pistes audio et sous-titres exposées par le flux, et ouverture de la feuille de choix.
     var tracks by remember { mutableStateOf<Tracks?>(null) }
     var showTracks by remember { mutableStateOf(false) }
@@ -451,6 +457,7 @@ private fun Playback(
 
     fun load(target: PlexItem, startMs: Long) {
         transcoding = false
+        fileSuspect = false
         player.playWhenReady = true
         fun open() {
             val direct = PlexClient.directPlayUrl(settings, target)
@@ -617,6 +624,11 @@ private fun Playback(
                     onFailure(PlayerFailure("La connexion à Plex a été coupée.", current, position, retryAlone = true))
                     return
                 }
+                // Plex n'en tire rien non plus : le fichier est en cause, pas l'appareil. Une autre conversion échouerait aussi.
+                if (transcoding && fileSuspect) {
+                    onFailure(PlayerFailure("Le fichier est vide ou abîmé sur le serveur.", current, position, retryAlone = false))
+                    return
+                }
                 // Incruster des sous-titres oblige Plex à convertir l'image, ce qu'un serveur chargé refuse. Sans eux,
                 // il peut souvent la recopier : mieux vaut le film sans sous-titres que pas de film.
                 if (transcoding && convertedWithText) {
@@ -627,6 +639,7 @@ private fun Playback(
                     onFailure(PlayerFailure("Plex n'arrive pas à lire ce titre sur cet appareil.", current, position, retryAlone = false))
                     return
                 }
+                fileSuspect = e.isUnknownContent() && !current.analyzed
                 convert(current, position)
             }
 
