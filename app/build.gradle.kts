@@ -58,6 +58,8 @@ android {
 
         buildConfigField("String", "TRACKING_URL", "\"$trackingUrl\"")
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
+        // Build de mesure (Baseline Profile, démarrage) : l'émulateur peut s'y faire passer pour une télé, comme en debug.
+        buildConfigField("boolean", "MEASURE", forceDebugSigning.toString())
     }
 
     signingConfigs {
