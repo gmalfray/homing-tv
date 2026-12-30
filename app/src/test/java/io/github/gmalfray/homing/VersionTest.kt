@@ -62,4 +62,13 @@ class VersionTest {
         assertFalse(asksStillThere(chained = 0, idleMs = 5 * hour, hours = 2))
         assertFalse(asksStillThere(chained = 9, idleMs = 9 * hour, hours = 0))
     }
+
+    @Test fun `un fichier sans format connu n'a pas été reconnu par Plex`() {
+        val healthy = PlexMedia(container = "mkv", id = 1)
+        val empty = PlexMedia(id = 2)
+        assertTrue(PlexItem(media = listOf(healthy)).analyzed)
+        assertFalse(PlexItem(media = listOf(empty)).analyzed)
+        // C'est le fichier choisi qui compte, pas les autres versions du titre.
+        assertFalse(PlexItem(media = listOf(healthy, empty)).withVersion(2).analyzed)
+    }
 }
