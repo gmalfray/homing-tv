@@ -261,7 +261,7 @@ internal fun LauncherBackdrop(
             var wanted by remember(preview) { mutableStateOf(!held) }
             LaunchedEffect(preview, held) { if (!held) wanted = true }
             HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
-            Box(Modifier.fillMaxSize().background(HERO_SIDE_FADE))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(HERO_SIDE_PART).background(HERO_SIDE_FADE))
             // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
             Box(Modifier.fillMaxWidth().fillMaxHeight(HERO_TOP_PART).background(HERO_TOP_FADE))
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(HERO_BOTTOM_PART).background(HERO_BOTTOM_FADE))
@@ -282,26 +282,28 @@ private fun softFade(from: Float, to: Float, startAlpha: Float, endAlpha: Float)
         (from + (to - from) * t) to TvPalette.Background.copy(alpha = startAlpha + (endAlpha - startAlpha) * eased)
     }
 
-// Peu de couleurs par dégradé : au-delà de huit intervalles, la carte graphique passe par une texture de plus.
-private const val FADE_STEPS = 4
+// Quatre intervalles au plus par dégradé : au-delà, le calcul de chaque point s'alourdit pour la carte graphique.
+private const val FADE_STEPS = 3
+
+// Chaque fondu ne couvre que sa bande, pour ne pas repeindre le milieu de l'image pour rien.
+private const val HERO_SIDE_PART = 0.49f
+private const val HERO_TOP_PART = 0.4f
+private const val HERO_BOTTOM_PART = 0.46f
 
 // Calculés une fois : rien à refaire quand l'accueil se redessine.
 // La gauche de l'image passe sous le texte : elle y reste noire, et le milieu de l'image est clair.
-private val HERO_SIDE_FADE = Brush.horizontalGradient(0f to TvPalette.Background, *softFade(0.2f, 0.49f, 1f, 0f))
-
-// Le haut et le bas ont chacun leur bande, pour ne pas repeindre le milieu de l'image pour rien.
-private const val HERO_TOP_PART = 0.4f
-private const val HERO_BOTTOM_PART = 0.5f
-
+private val HERO_SIDE_FADE = Brush.horizontalGradient(0f to TvPalette.Background, *softFade(0.4f, 1f, 1f, 0f))
 private val HERO_TOP_FADE = Brush.verticalGradient(
     0f to TvPalette.Background,
     // Noir jusqu'après la bande du haut des films en 2,39:1, pour la même raison qu'en bas.
-    0.13f / HERO_TOP_PART to TvPalette.Background,
-    *softFade(0.22f / HERO_TOP_PART, 1f, 0.8f, 0f),
+    0.32f to TvPalette.Background,
+    0.59f to TvPalette.Background.copy(alpha = 0.8f),
+    0.85f to TvPalette.Background.copy(alpha = 0.2f),
+    1f to TvPalette.Background.copy(alpha = 0f),
 )
 private val HERO_BOTTOM_FADE = Brush.verticalGradient(
-    // Fini avant la bande noire des films en 2,39:1, qui commence à 0,87 : leur image s'y arrête net.
-    *softFade(0.08f, 0.72f, 0f, 1f),
+    // Fini avant la bande noire des films en 2,39:1, qui commence à 0,87 de l'image : elle s'y arrête net.
+    *softFade(0f, 0.7f, 0f, 1f),
     1f to TvPalette.Background,
 )
 
