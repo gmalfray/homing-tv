@@ -89,7 +89,7 @@ fun main() {
                 }
             },
         ) {
-            remember { window.minimumSize = Dimension(420, 480); frame.window = window }
+            remember { window.minimumSize = Dimension(420, 480); frame.attach(window) }
             CompositionLocalProvider(
                 LocalApp provides app,
                 LocalBackStack provides back,
