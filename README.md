@@ -15,14 +15,14 @@ J'ai créé Homing pour mes besoins personnels, et je le partage au cas où il s
 
 ## Ce qu'il te faut
 
-- **Obligatoire** : un appareil sous Android 8 ou plus récent, et un compte Plex qui a accès à un serveur, le tien ou celui d'un
+- **Obligatoire** : un appareil sous Android 8 ou plus récent, ou un ordinateur, et un compte Plex qui a accès à un serveur, le tien ou celui d'un
   proche.
 - **Pour télécharger** : un compte sur l'indexeur C411, le seul pris en charge, et un serveur Deluge. Sans eux, tu regardes
   ta bibliothèque, mais rien ne se télécharge. L'écran Nouveautés, lui, demande C411.
 
 ## Démarrage rapide
 
-[Sur la télé](#sur-la-télé) ou [sur un téléphone](#sur-un-téléphone).
+[Sur la télé](#sur-la-télé), [sur un téléphone](#sur-un-téléphone) ou [sur un ordinateur](#sur-un-ordinateur).
 
 ### Sur la télé
 
@@ -57,6 +57,13 @@ La touche Accueil de la télécommande ouvre alors Homing. Tu peux changer d'avi
    applications.
 3. Ouvre Homing, puis tape le code affiché sur [plex.tv/link](https://plex.tv/link). C'est prêt : le reste de l'assistant est
    facultatif.
+
+### Sur un ordinateur
+
+Télécharge Homing pour [Windows](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-windows.msi),
+[Linux](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-linux.AppImage) ou
+[Mac](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-mac.dmg) (jamais essayé sur un vrai Mac), puis
+ouvre-le : [les étapes et les avertissements à passer](docs/installation.md#sur-un-ordinateur).
 
 ### Un souci ?
 

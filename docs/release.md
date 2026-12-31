@@ -66,7 +66,8 @@ Trois workflows, dans `.github/workflows/` :
   seulement si le dépôt est public. Les alertes sont dans *Security > Code scanning*.
 - **`release.yml`** : sur un **tag `vX.Y.Z`** (ou lancement manuel), build release **signée**, puis
   création d'une **Release GitHub** avec l'APK `homing-X.Y.Z.apk` attaché, et le même
-  fichier sous le nom fixe `homing.apk`, que vise l'adresse d'installation depuis la télé.
+  fichier sous le nom fixe `homing.apk`, que vise l'adresse d'installation depuis la télé. Il y joint ensuite les paquets
+  d'ordinateur : `homing-windows.msi`, `homing-linux.AppImage` et `homing-mac.dmg`.
 
 Les actions sont figées par leur empreinte (`@3d3c42e...`), pour qu'une version modifiée après coup ne puisse pas
 lire la clé de signature. Chaque lundi, Dependabot (`.github/dependabot.yml`) propose leurs mises à jour et celles
