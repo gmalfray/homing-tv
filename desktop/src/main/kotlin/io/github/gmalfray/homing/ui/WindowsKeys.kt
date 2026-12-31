@@ -4,6 +4,28 @@ import com.sun.jna.Function
 import com.sun.jna.Pointer
 import com.sun.jna.win32.StdCallLibrary.StdCallCallback
 
+internal fun interface EachWindow : StdCallCallback {
+    fun callback(handle: Pointer, data: Pointer?): Boolean
+}
+
+/** Fond noir pour les fenêtres de Chromium dans la fenêtre [handle] : Windows les peint en blanc avant leur première image. */
+internal fun darkenChromium(handle: Long) {
+    val black = Function.getFunction("gdi32", "GetStockObject").invokePointer(arrayOf(BLACK_BRUSH))
+    val name = CharArray(64)
+    val each = EachWindow { child, _ ->
+        val length = Function.getFunction("user32", "GetClassNameW").invokeInt(arrayOf(child, name, name.size))
+        val title = String(name, 0, length)
+        if (title.startsWith("Cef") || title.startsWith("Chrome")) {
+            Function.getFunction("user32", "SetClassLongPtrW").invokePointer(arrayOf(child, GCLP_HBRBACKGROUND, black))
+        }
+        true
+    }
+    Function.getFunction("user32", "EnumChildWindows").invokeInt(arrayOf(Pointer(handle), each, Pointer.NULL))
+}
+
+private const val BLACK_BRUSH = 4
+private const val GCLP_HBRBACKGROUND = -10
+
 /**
  * Échap, F11 et espace pendant une bande-annonce sous Windows. Chromium y a sa propre fenêtre, sur son propre fil : selon le dernier
  * clic, ces touches vont à Java, à la page, ou à la bordure de Chromium, qui les perd. Elles sont donc prises avant, sur les deux

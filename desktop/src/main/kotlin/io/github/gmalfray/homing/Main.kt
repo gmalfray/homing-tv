@@ -100,7 +100,12 @@ fun main() {
         ) {
             remember { window.minimumSize = Dimension(420, 480); frame.attach(window) }
             // Posé par installer.cmd.
-            if (System.getenv("HOMING_ROUVERT") != null) LaunchedEffect(Unit) { bringToFront(window) }
+            if (System.getenv("HOMING_ROUVERT") != null) LaunchedEffect(Unit) {
+                // Une fois la fenêtre affichée : mise devant plus tôt, Java ne la saurait pas active et l'accueil attendrait.
+                while (!window.isShowing) delay(50)
+                delay(500)
+                if (!window.isActive) bringToFront(window)
+            }
             CompositionLocalProvider(
                 LocalApp provides app,
                 LocalBackStack provides back,

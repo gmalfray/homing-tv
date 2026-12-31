@@ -103,7 +103,10 @@ internal object TrailerBrowser {
         // Un lien vers YouTube s'ouvre dans le vrai navigateur, où l'on a ses comptes et ses habitudes.
         client.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
             // Appelé sur le fil de Chromium, celui de ses fenêtres.
-            override fun onAfterCreated(browser: CefBrowser) { keys?.watchCurrentThread() }
+            override fun onAfterCreated(browser: CefBrowser) {
+                keys?.watchCurrentThread()
+                window?.let(::darkenChromium)
+            }
 
             override fun onBeforePopup(browser: CefBrowser, frame: CefFrame, url: String, name: String): Boolean {
                 outside(url)

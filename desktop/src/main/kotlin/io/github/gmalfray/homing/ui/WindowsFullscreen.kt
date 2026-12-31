@@ -6,12 +6,10 @@ import com.sun.jna.Pointer
 
 /**
  * Met Homing devant quand il se rouvre après une mise à jour. Windows le refuse à un programme lancé par un autre, sauf juste
- * après une touche : ici Alt.
+ * après une touche : ici Alt. Pas si Homing est déjà devant : la fenêtre prendrait Alt pour ouvrir son menu.
  */
 internal fun bringToFront(window: ComposeWindow) {
     fun call(name: String, vararg arguments: Any?) = Function.getFunction("user32", name).invokeInt(arguments)
-    // Déjà devant, elle prendrait Alt pour l'ouverture de son menu.
-    if (call("GetForegroundWindow") == window.windowHandle.toInt()) return
     call("keybd_event", VK_MENU, 0, 0, Pointer.NULL)
     call("SetForegroundWindow", Pointer(window.windowHandle))
     call("keybd_event", VK_MENU, 0, KEYEVENTF_KEYUP, Pointer.NULL)
