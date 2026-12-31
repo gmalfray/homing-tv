@@ -65,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -141,7 +142,7 @@ private fun TvControls(view: PlayerStatus, actions: PlayerActions, playFocus: Fo
         ) {
             if (view.scrubMs == null) Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TitleOrLogo(view, 64.dp)
+                    TitleOrLogo(view, 64.dp, MaterialTheme.typography.headlineMedium)
                     view.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 EndTime(view)
@@ -182,9 +183,14 @@ private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus:
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             TvIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", actions.onBack)
-            Column(Modifier.weight(1f)) {
-                Text(view.title, style = MaterialTheme.typography.titleMedium, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                view.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            BoxWithConstraints(Modifier.weight(1f)) {
+                // Téléphone debout : les boutons laissent peu de largeur, un logo plus haut n'y gagnerait rien.
+                val height = if (maxWidth < 320.dp) 40.dp else 48.dp
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Seul, le titre s'aligne sur les boutons ; sinon il se pose sur la ligne de l'épisode.
+                    TitleOrLogo(view, height, MaterialTheme.typography.titleMedium, if (view.subtitle == null) Alignment.CenterStart else Alignment.BottomStart)
+                    view.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
             }
             actions.onCast?.let { TvIconButton(if (view.casting) Icons.Default.CastConnected else Icons.Default.Cast, "Diffuser sur une télé", it) }
             actions.onFacts?.let { TvIconButton(Icons.Default.Info, if (view.factsShown) "Cacher les infos de lecture" else "Infos de lecture", it) }
@@ -221,10 +227,10 @@ private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus:
 
 /** Logo du titre, calé à gauche ; le titre écrit tant qu'il n'y en a pas. */
 @Composable
-private fun TitleOrLogo(view: PlayerStatus, height: Dp) {
+private fun TitleOrLogo(view: PlayerStatus, height: Dp, style: TextStyle, alignment: Alignment = Alignment.BottomStart) {
     // Même hauteur dans les deux cas : rien ne bouge quand le logo arrive.
-    LogoOrText(view.title, view.logo, pending = false, Modifier.height(height).widthIn(max = 320.dp), Modifier.height(height)) {
-        Text(view.title, style = MaterialTheme.typography.headlineMedium, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    LogoOrText(view.title, view.logo, pending = false, Modifier.height(height).widthIn(max = 320.dp), Modifier.height(height), alignment) {
+        Text(view.title, style = style, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -208,8 +209,11 @@ internal fun CastRemote(settings: AppSettings, cast: CastCenter, opened: PlexIte
     var showPicker by remember { mutableStateOf(false) }
     var showTracks by remember { mutableStateOf(false) }
     HideSystemBars()
+    val item = state.item ?: opened
+    val app = LocalApp.current
+    val logo by produceState(app.knownRailLogo(item), item.ratingKey) { value = runCatching { app.railTitleLogo(item) }.getOrNull() }
     CastRemoteContent(
-        settings, state, state.item ?: opened,
+        settings, state, item, logo,
         PlayerActions(
             onBack = onExit,
             onToggle = { cast.togglePlay() },
@@ -225,10 +229,10 @@ internal fun CastRemote(settings: AppSettings, cast: CastCenter, opened: PlexIte
         onStop = { cast.disconnect() },
     )
     if (showPicker) CastPicker(cast) { showPicker = false }
-    val item = state.item
-    if (showTracks && item != null) {
+    val playing = state.item
+    if (showTracks && playing != null) {
         androidx.activity.compose.BackHandler { showTracks = false }
-        CastTracks(settings, state, item, onChoose = { showTracks = false; cast.choose(it) }, onClose = { showTracks = false })
+        CastTracks(settings, state, playing, onChoose = { showTracks = false; cast.choose(it) }, onClose = { showTracks = false })
     }
 }
 
@@ -237,6 +241,7 @@ internal fun CastRemoteContent(
     settings: AppSettings,
     state: CastState,
     item: PlexItem,
+    logo: String?,
     actions: PlayerActions,
     onSeek: (Long) -> Unit,
     onRetry: () -> Unit,
@@ -263,7 +268,7 @@ internal fun CastRemoteContent(
         }
         PlayerControls(
             PlayerStatus(
-                item.displayTitle, item.subtitle.takeIf { it.isNotBlank() }, null,
+                item.displayTitle, item.subtitle.takeIf { it.isNotBlank() }, logo,
                 isPlaying = state.playing, waiting = state.waiting, positionMs = state.positionMs, scrubMs = scrubMs,
                 durationMs = state.durationMs, loaded = 0f, preview = null, casting = true,
             ),
@@ -276,7 +281,7 @@ internal fun CastRemoteContent(
             playFocus, barFocused = false,
         )
         Column(
-            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 76.dp, start = 24.dp, end = 24.dp),
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 80.dp, start = 24.dp, end = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             CastLine(Icons.Default.CastConnected, if (state.playing || state.positionMs > 0 && !state.waiting) "Diffusion sur ${state.device}" else "Préparation sur ${state.device}")
