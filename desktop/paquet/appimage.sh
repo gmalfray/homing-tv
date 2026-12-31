@@ -25,6 +25,8 @@ echo "$RUNTIME_SHA256  $RUNTIME" | sha256sum -c --quiet
 APPDIR="$TRAVAIL/Homing.AppDir"
 rm -rf "$APPDIR"
 cp -r desktop/build/compose/binaries/main/app/Homing "$APPDIR"
+# Gradle retire ce droit en copiant les fichiers, et Chromium arrête toute l'app s'il ne peut pas lancer son programme.
+chmod +x "$APPDIR/lib/app/resources/chromium/jcef_helper"
 cp desktop/paquet/homing.desktop desktop/paquet/homing.png "$APPDIR/"
 ln -s homing.png "$APPDIR/.DirIcon"
 ln -s bin/Homing "$APPDIR/AppRun"

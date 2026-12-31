@@ -54,6 +54,23 @@ if ! kill -0 "$homing" 2>/dev/null; then
 fi
 kill "$homing"
 
+# Bande-annonce : Chromium démarre-t-il dans le paquet ? YouTube peut refuser la vidéo à un serveur de GitHub.
+if [ "$(uname -s)" != Darwin ]; then
+    sleep 3
+    export HOMING_BANDE_ANNONCE=Q0Mn9gbujFo
+    if [ "$(uname -s)" = Linux ]; then APPIMAGE_EXTRACT_AND_RUN=1 paquet/*.AppImage & else "$app/Homing/Homing.exe" & fi
+    homing=$!
+    unset HOMING_BANDE_ANNONCE
+    sleep 25
+    if [ "$(uname -s)" = Linux ]; then import -window root capture/bande-annonce.png; else capture_windows bande-annonce; fi
+    if ! kill -0 "$homing" 2>/dev/null || ! (ps -ef; tasklist //fi "IMAGENAME eq jcef_helper.exe") 2>/dev/null | grep -q '[j]cef_helper'; then
+        echo "La bande-annonce ne s'ouvre pas dans Homing." >&2
+        exit 1
+    fi
+    kill "$homing"
+    sleep 3
+fi
+
 # Installateur Windows : accepte la licence, installe, et garde une capture de chaque écran.
 if [ "${RUNNER_OS:-}" = Windows ]; then
     # Sans cette variable, Git Bash prend les options pour des chemins.

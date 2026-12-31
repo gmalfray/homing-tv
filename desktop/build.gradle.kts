@@ -49,6 +49,23 @@ val mpvTarget: String = System.getProperty("os.name").lowercase().let {
     }
 }
 
+// Chromium, pour les bandes-annonces : Windows et Linux seulement.
+val chromiumVersion = "jcef-17e805a+cef-152.0.6+g708dc14+chromium-152.0.7977.83"
+val chromiumTarget: String? = mapOf("windows-x64" to "windows-amd64", "linux-x64" to "linux-amd64")[mpvTarget]
+val chromium by configurations.creating { isTransitive = false }
+val chromiumResources = layout.buildDirectory.dir("ressources-paquet")
+
+val unpackChromium = tasks.register<Sync>("unpackChromium") {
+    if (chromiumTarget != null) from({ chromium.map { jar -> zipTree(jar).matching { include("*.tar.gz") }.map { tarTree(it) } } }) {
+        into("$mpvTarget/chromium")
+        // Une langue de secours est obligatoire ; les autres pèsent 50 Mo.
+        exclude { it.path.contains("locales/") && it.name !in setOf("fr.pak", "en-US.pak") }
+        // Programme à droits d'administrateur, inutilisable dans une AppImage et jamais appelé par java-cef.
+        exclude("**/chrome-sandbox")
+    }
+    into(chromiumResources)
+}
+
 sourceSets.main {
     kotlin.srcDir("../commun/src/main/java")
     kotlin.srcDir(buildConfig)
@@ -58,6 +75,7 @@ sourceSets.main {
 tasks.processResources {
     from("../app/src/main/res/font") { into("font") }
     from("paquet/homing.png")
+    from("../app/src/main/assets/trailer.html")
 }
 
 kotlin {
@@ -87,6 +105,9 @@ dependencies {
     implementation("org.openani.mediamp:mediamp-api:0.7.1")
     implementation("org.openani.mediamp:mediamp-mpv:0.7.1")
     runtimeOnly("org.openani.mediamp:mediamp-mpv-runtime-$mpvTarget:0.7.1")
+    // Bandes-annonces : Chromium, par java-cef.
+    implementation("me.friwi:jcef-api:$chromiumVersion")
+    if (chromiumTarget != null) chromium("me.friwi:jcef-natives-$chromiumTarget:$chromiumVersion")
     // Déjà apporté par le lecteur. Sert à garder l'écran allumé sous Windows.
     implementation("net.java.dev.jna:jna:5.13.0")
     implementation("androidx.datastore:datastore-preferences-core:1.3.0")
@@ -119,6 +140,7 @@ compose.desktop.application {
         // Les systèmes n'acceptent que des nombres : « 1.0.0-beta5 » devient « 1.0.0 » pour eux, l'app garde le nom complet.
         // Le Mac refuse une version qui commence par 0 : une compilation d'essai devient 1.0.0.
         packageVersion = versionLabel.substringBefore('-').takeUnless { it.startsWith("0.") } ?: "1.0.0"
+        appResourcesRootDir.set(chromiumResources)
         // Chaque système ne fabrique que ses propres paquets. Linux : voir paquet/appimage.sh.
         targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
         description = "Tes films et séries Plex"
@@ -142,6 +164,8 @@ compose.desktop.application {
         }
     }
 }
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(unpackChromium) }
 
 // Installateur Windows aux couleurs de Homing et en français. Compose n'ouvre pas ces réglages de jpackage : la tâche garde
 // son nom, ses préparatifs et son dossier de sortie, seul l'appel à jpackage change.
