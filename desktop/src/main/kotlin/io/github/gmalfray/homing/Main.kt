@@ -50,6 +50,7 @@ import io.github.gmalfray.homing.ui.TrailerBrowser
 import io.github.gmalfray.homing.ui.TrailerPlayerScreen
 import io.github.gmalfray.homing.ui.WindowFrame
 import io.github.gmalfray.homing.ui.WithFestiveDay
+import io.github.gmalfray.homing.ui.bringToFront
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
@@ -98,6 +99,8 @@ fun main() {
             },
         ) {
             remember { window.minimumSize = Dimension(420, 480); frame.attach(window) }
+            // Posé par installer.cmd.
+            if (System.getenv("HOMING_ROUVERT") != null) LaunchedEffect(Unit) { bringToFront(window) }
             CompositionLocalProvider(
                 LocalApp provides app,
                 LocalBackStack provides back,

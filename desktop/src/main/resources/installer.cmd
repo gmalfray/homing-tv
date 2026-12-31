@@ -9,4 +9,5 @@ for /l %%i in (1,1,30) do (
 )
 :installer
 start "" /wait %S%\msiexec /i "%HOMING_FILE%" /passive /norestart
+set HOMING_ROUVERT=1
 start "" "%HOMING_APP%"

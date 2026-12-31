@@ -30,6 +30,9 @@ internal class WindowFrame(private val state: WindowState) {
     /** Null dès que la fenêtre se ferme : l'interroger ensuite fait planter Skiko. */
     private val live: ComposeWindow? get() = window?.takeIf { it.isDisplayable }
 
+    /** Numéro de la fenêtre pour Windows ; null sur les autres systèmes. */
+    val windowsHandle: Long? get() = if (system == Os.WINDOWS) live?.windowHandle else null
+
     /** La fenêtre a le dernier mot : [state] peut la croire sortie du plein écran quand le bureau a changé de vue. */
     val full: Boolean
         get() {

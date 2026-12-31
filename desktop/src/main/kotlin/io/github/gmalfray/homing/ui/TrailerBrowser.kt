@@ -4,6 +4,7 @@ import io.github.gmalfray.homing.Folders
 import io.github.gmalfray.homing.HomingApp
 import io.github.gmalfray.homing.Os
 import io.github.gmalfray.homing.system
+import java.awt.Color
 import java.awt.Desktop
 import java.awt.event.KeyEvent
 import java.io.File
@@ -21,11 +22,13 @@ import org.cef.browser.CefFrame
 import org.cef.callback.CefCallback
 import org.cef.callback.CefCommandLine
 import org.cef.handler.CefAppHandlerAdapter
+import org.cef.handler.CefDisplayHandlerAdapter
 import org.cef.handler.CefFocusHandler
 import org.cef.handler.CefFocusHandlerAdapter
 import org.cef.handler.CefKeyboardHandler.CefKeyEvent
 import org.cef.handler.CefKeyboardHandlerAdapter
 import org.cef.handler.CefLifeSpanHandlerAdapter
+import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.handler.CefRequestHandlerAdapter
 import org.cef.handler.CefResourceHandlerAdapter
 import org.cef.misc.BoolRef
@@ -75,8 +78,16 @@ internal object TrailerBrowser {
         io.github.gmalfray.homing.data.ErrorReport.note("Bande-annonce · Chromium", e)
     }
 
-    /** Page de la bande-annonce, après [prepare] ; null si Chromium ne démarre pas. [onKey] reçoit Échap et F11, que la page garderait. */
-    fun open(videoKey: String, onKey: (Int) -> Unit): Page? = try {
+    /**
+     * Page de la bande-annonce, après [prepare] ; null si Chromium ne démarre pas. [onKey] reçoit Échap et F11, que la page garderait.
+     * [onPlaying] : la vidéo commence, ou la page est chargée sans qu'elle commence. [window] : fenêtre de Homing sous Windows.
+     */
+    fun open(videoKey: String, window: Long?, onKey: (Int) -> Unit, onPlaying: (Boolean) -> Unit): Page? = try {
+        var page: Page? = null
+        val keys = window?.let {
+            WindowsKeys { key -> SwingUtilities.invokeLater { if (key == KeyEvent.VK_SPACE) page?.playOrPause() else onKey(key) } }
+        }
+        keys?.watchWindow(window)
         val client = start(folder!!).createClient()
         client.addKeyboardHandler(object : CefKeyboardHandlerAdapter() {
             override fun onPreKeyEvent(browser: CefBrowser, event: CefKeyEvent, shortcut: BoolRef): Boolean {
@@ -91,6 +102,9 @@ internal object TrailerBrowser {
         })
         // Un lien vers YouTube s'ouvre dans le vrai navigateur, où l'on a ses comptes et ses habitudes.
         client.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
+            // Appelé sur le fil de Chromium, celui de ses fenêtres.
+            override fun onAfterCreated(browser: CefBrowser) { keys?.watchCurrentThread() }
+
             override fun onBeforePopup(browser: CefBrowser, frame: CefFrame, url: String, name: String): Boolean {
                 outside(url)
                 return true
@@ -103,19 +117,39 @@ internal object TrailerBrowser {
                 return true
             }
         })
-        Page(client, client.createBrowser("$ORIGIN/assets/trailer.html?v=$videoKey", false, false))
+        client.addDisplayHandler(object : CefDisplayHandlerAdapter() {
+            override fun onTitleChange(browser: CefBrowser, title: String) {
+                if (title == PLAYING) SwingUtilities.invokeLater { onPlaying(true) }
+            }
+        })
+        client.addLoadHandler(object : CefLoadHandlerAdapter() {
+            override fun onLoadingStateChange(browser: CefBrowser, loading: Boolean, back: Boolean, forward: Boolean) {
+                if (!loading) SwingUtilities.invokeLater { onPlaying(false) }
+            }
+        })
+        Page(client, client.createBrowser("$ORIGIN/assets/trailer.html?v=$videoKey", false, false), keys).also { page = it }
     } catch (e: Throwable) {
         // Une bibliothèque absente du système est une erreur, pas une exception : rien ici ne doit fermer Homing.
         fail(e)
         null
     }
 
-    class Page(private val client: CefClient, private val browser: CefBrowser) {
+    class Page(private val client: CefClient, private val browser: CefBrowser, private val keys: WindowsKeys?) {
         val component get() = browser.uiComponent
+
+        init { component.background = Color.BLACK }
+
+        /** Une fois [component] dans la fenêtre. java-cef lance la page au premier dessin, qui ne vient pas tant qu'elle est cachée. */
+        fun start() {
+            val graphics = component.graphics ?: return
+            component.paint(graphics)
+            graphics.dispose()
+        }
 
         fun playOrPause() = browser.executeJavaScript(PLAY_OR_PAUSE, ORIGIN, 0)
 
         fun close() {
+            keys?.close()
             browser.close(true)
             client.dispose()
         }
@@ -204,9 +238,16 @@ internal object TrailerBrowser {
         }
     }
 
-    private val page: ByteArray by lazy { HomingApp::class.java.getResourceAsStream("/trailer.html")!!.use { it.readBytes() } }
+    private val page: ByteArray by lazy {
+        HomingApp::class.java.getResourceAsStream("/trailer.html")!!.use { it.readBytes().decodeToString() }
+            .replace("</body>", "$WATCH_START</body>").encodeToByteArray()
+    }
 
     private const val HOST = "appassets.androidplatform.net"
     private const val ORIGIN = "https://$HOST"
+    /** Titre donné à la page quand la vidéo commence : la voie la plus simple de la page vers Homing. */
+    private const val PLAYING = "homing-lecture"
+    private const val WATCH_START = "<script>var start = setInterval(function () { if (player && player.getPlayerState && " +
+        "player.getPlayerState() === 1) { clearInterval(start); document.title = '$PLAYING'; } }, 100);</script>"
     private const val PLAY_OR_PAUSE = "if (player && player.getPlayerState) player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo()"
 }

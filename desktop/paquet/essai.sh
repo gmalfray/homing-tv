@@ -25,6 +25,10 @@ fenetres_windows='Add-Type -Name F -Namespace W -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr x);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder t, int n);
 "@
 '
 
@@ -48,6 +52,28 @@ touches_windows() {
         Start-Sleep -Milliseconds 500
         [System.Windows.Forms.SendKeys]::SendWait("'"$2"'")'
 }
+
+# Envoie les touches à la fenêtre qui a le clavier, sans rien mettre devant. Avec "clic" : après un clic au milieu de l'écran.
+touches_sur_place() {
+    powershell -NoProfile -Command "$fenetres_windows"'
+        Add-Type -AssemblyName System.Windows.Forms
+        if ("'"${2:-}"'") {
+            $z = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+            [void][W.F]::SetCursorPos($z.Width / 2, $z.Height / 2)
+            [W.F]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+            [W.F]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+            Start-Sleep -Seconds 1
+        }
+        [System.Windows.Forms.SendKeys]::SendWait("'"$1"'")'
+}
+
+fenetre_devant() {
+    powershell -NoProfile -Command "$fenetres_windows"'
+        $t = New-Object System.Text.StringBuilder 200
+        [void][W.F]::GetWindowText([W.F]::GetForegroundWindow(), $t, 200)
+        "$t"' | tr -d '\r'
+}
+
 # Sans tube : avec pipefail, une commande absente ferait échouer la recherche.
 chromium_tourne() {
     local liste
@@ -113,6 +139,24 @@ if [ "$(uname -s)" != Darwin ]; then
         echo "La bande-annonce ne s'ouvre pas dans Homing." >&2
         exit 1
     fi
+    if [ "${RUNNER_OS:-}" = Windows ]; then
+        # Un clic donne le clavier à Chromium : Échap doit quand même sortir du plein écran, puis fermer.
+        touches_windows Homing '{F11}'
+        sleep 2
+        touches_sur_place '' clic
+        capture_windows bande-annonce-plein-ecran
+        touches_sur_place '{ESC}' clic
+        sleep 2
+        capture_windows bande-annonce-retour
+        kill -0 "$homing" 2>/dev/null || { echo "Échap a fermé Homing au lieu de quitter le plein écran." >&2; exit 1; }
+        touches_sur_place '{ESC}' clic
+        sleep 8
+        if kill -0 "$homing" 2>/dev/null; then
+            capture_windows bande-annonce-bloquee
+            echo "Échap ne fait rien pendant la bande-annonce." >&2
+            exit 1
+        fi
+    fi
     ferme
     sleep 3
 fi
@@ -171,6 +215,7 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
     done
     sleep 8
     capture_windows mise-a-jour
+    echo "Fenêtre devant après la mise à jour : $(fenetre_devant)"
     echo "Après la mise à jour : $etat (voulu : $voulue True)"
     [ "$etat" = "$voulue True" ] || exit 1
 fi

@@ -5,6 +5,20 @@ import com.sun.jna.Function
 import com.sun.jna.Pointer
 
 /**
+ * Met Homing devant quand il se rouvre après une mise à jour. Windows le refuse à un programme lancé par un autre, sauf juste
+ * après une touche : ici Alt.
+ */
+internal fun bringToFront(window: ComposeWindow) {
+    fun call(name: String, vararg arguments: Any?) = Function.getFunction("user32", name).invokeInt(arguments)
+    call("keybd_event", VK_MENU, 0, 0, Pointer.NULL)
+    call("SetForegroundWindow", Pointer(window.windowHandle))
+    call("keybd_event", VK_MENU, 0, KEYEVENTF_KEYUP, Pointer.NULL)
+}
+
+private const val VK_MENU = 0x12
+private const val KEYEVENTF_KEYUP = 2
+
+/**
  * Plein écran sous Windows : la fenêtre perd son cadre et couvre l'écran. Celui de Java garde la barre de titre, laisse voir
  * le bureau sur les bords et réduit Homing dès qu'une autre fenêtre prend la main.
  */
