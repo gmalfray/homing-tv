@@ -394,8 +394,8 @@ data class TmdbVideo(
     val isTrailer: Boolean get() = type.equals("Trailer", ignoreCase = true) && !isTeaser
 }
 
-/** Bande-annonce à jouer. [teaser] : ce n'est encore qu'un teaser. */
-data class FrenchTrailer(val key: String, val teaser: Boolean)
+/** Bande-annonce à jouer. [teaser] : ce n'est encore qu'un teaser. [english] : faute de version française correcte. */
+data class Trailer(val key: String, val teaser: Boolean, val english: Boolean = false)
 
 /** Faux pour un titre que TMDb n'a pas en alphabet latin, même en partie (coréen, japonais…) : il n'a pas de version française. */
 internal fun isReadableTitle(title: String): Boolean =

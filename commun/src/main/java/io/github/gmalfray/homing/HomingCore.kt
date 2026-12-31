@@ -22,7 +22,7 @@ import io.github.gmalfray.homing.data.search.SearchHistoryStore
 import io.github.gmalfray.homing.data.search.TitleSearch
 import io.github.gmalfray.homing.data.tmdb.BrandCache
 import io.github.gmalfray.homing.data.tmdb.BrandLink
-import io.github.gmalfray.homing.data.tmdb.FrenchTrailer
+import io.github.gmalfray.homing.data.tmdb.Trailer
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TitleLogo
 import io.github.gmalfray.homing.data.tmdb.TmdbClient
@@ -294,10 +294,10 @@ class HomingCore(
     }
 
     /**
-     * Bande-annonce en français d'un média Plex, comme le bouton de sa fiche. Pour une saison ou un épisode, c'est
+     * Bande-annonce d'un média Plex, comme le bouton de sa fiche. Pour une saison ou un épisode, c'est
      * celle de la série.
      */
-    suspend fun trailer(item: PlexItem): FrenchTrailer? {
+    suspend fun trailer(item: PlexItem): Trailer? {
         val title = wholeTitle(item) ?: return null
         val kind = when (title.type) {
             "movie" -> MediaKind.MOVIE

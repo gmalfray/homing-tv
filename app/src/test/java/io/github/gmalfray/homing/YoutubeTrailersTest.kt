@@ -1,7 +1,7 @@
 package io.github.gmalfray.homing
 
 import io.github.gmalfray.homing.data.AppSettings
-import io.github.gmalfray.homing.data.tmdb.FrenchTrailer
+import io.github.gmalfray.homing.data.tmdb.Trailer
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TmdbClient
 import io.github.gmalfray.homing.data.tmdb.YoutubeTrailers
@@ -22,8 +22,8 @@ class YoutubeTrailersTest {
     private fun kept(title: String, year: Int?, vararg names: String, seconds: Int? = 140): List<String> =
         rankFrenchTrailers(names.map { YoutubeVideo(it, it, seconds) }, title, year).map { it.title }
 
-    private fun renderer(id: String, title: String, length: String = "2:21") =
-        """{"videoRenderer":{"videoId":"$id","title":{"runs":[{"text":"$title"}]},"lengthText":{"simpleText":"$length"}}}"""
+    private fun renderer(id: String, title: String, length: String = "2:21", channel: String = "Quelqu'un") =
+        """{"videoRenderer":{"videoId":"$id","title":{"runs":[{"text":"$title"}]},"lengthText":{"simpleText":"$length"},"ownerText":{"runs":[{"text":"$channel"}]}}}"""
 
     private fun search(vararg renderers: String) = MockResponse().setBody(
         """{"contents":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[${renderers.joinToString(",")}]}}]}}}""",
@@ -137,24 +137,19 @@ class YoutubeTrailersTest {
     }
 
     @Test
-    fun `une bande-annonce choisie a la main passe avant TMDb, tant que YouTube l'a`() = runTest {
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody("{}"))
-            assertEquals(FrenchTrailer("AdvU-DIR4uw", teaser = false), client(server).trailer(MediaKind.MOVIE, 863))
-            assertEquals("/oembed", server.takeRequest().requestUrl!!.encodedPath)
-            assertEquals(1, server.requestCount)
+    fun `une VF floue de TMDb cede a une VF en HD, puis a l'anglais, et ne coute qu'une recherche`() = runTest {
+        val french = """{"key":"TMDB","site":"YouTube","type":"Trailer","iso_639_1":"fr","size":480}"""
+        val english = """{"key":"EN","site":"YouTube","type":"Trailer","iso_639_1":"en","size":1080}"""
+        suspend fun picked(tmdb: String, hd: MockResponse, requests: Int) = MockWebServer().use { server ->
+            serve(server, tmdb, hd, any = search(blurry))
+            client(server).trailer(MediaKind.MOVIE, 771)?.key.also { assertEquals(requests, server.requestCount) }
         }
-        val known = MockResponse().setBody("""{"results":[{"key":"TMDB","site":"YouTube","type":"Trailer","iso_639_1":"fr","size":360}]}""")
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(404))
-            server.enqueue(known)
-            assertEquals("TMDB", client(server).trailer(MediaKind.MOVIE, 863)?.key)
-        }
-        // Le même numéro désigne une autre fiche chez les séries.
-        MockWebServer().use { server ->
-            server.enqueue(known)
-            assertEquals("TMDB", client(server).trailer(MediaKind.TV, 863)?.key)
-        }
+        assertEquals("NETTE", picked("$french,$english", search(restored), 4))
+        assertEquals("EN", picked("$french,$english", search(), 3))
+        assertEquals("EN", picked(english, search(), 3))
+        assertEquals("EN", picked(english, search(renderer("AGRANDIE", "Maman, j'ai raté l'avion Bande Annonce VF 1990 HD", channel = "Films Exclu")), 3))
+        assertEquals("TMDB", picked(french, search(), 3))
+        assertEquals("EN", picked("$french,$english", MockResponse().setResponseCode(503), 3))
     }
 
     @Test
@@ -183,7 +178,7 @@ class YoutubeTrailersTest {
             server.enqueue(MockResponse().setBody("{}"))
             val base = server.url("/").toString().trimEnd('/')
             val client = TmdbClient(OkHttpClient(), base, YoutubeTrailers(OkHttpClient(), base)) { AppSettings(tmdbApiKey = "k") }
-            assertEquals(FrenchTrailer("VRAIE", teaser = false), client.trailer(MediaKind.MOVIE, 7))
+            assertEquals(Trailer("VRAIE", teaser = false), client.trailer(MediaKind.MOVIE, 7))
         }
     }
 
@@ -197,12 +192,11 @@ class YoutubeTrailersTest {
 
             server.enqueue(teaserOnly)
             server.enqueue(bluey)
-            // Avec le filtre HD, puis sans.
-            repeat(2) { server.enqueue(search(renderer("T2", "Bluey, le film Bande Annonce Teaser VF (2027)"))) }
-            assertEquals(FrenchTrailer("TEASER", teaser = true), client.trailer(MediaKind.MOVIE, 7))
+            server.enqueue(search(renderer("T2", "Bluey, le film Bande Annonce Teaser VF (2027)")))
+            assertEquals(Trailer("TEASER", teaser = true), client.trailer(MediaKind.MOVIE, 7))
             now = 2 * hour
             assertEquals("TEASER", client.trailer(MediaKind.MOVIE, 7)?.key)
-            assertEquals(4, server.requestCount)
+            assertEquals(3, server.requestCount)
 
             now = 4 * hour
             server.enqueue(teaserOnly)
@@ -212,7 +206,7 @@ class YoutubeTrailersTest {
             now = 8 * hour
             server.enqueue(MockResponse().setBody("""{"results":[{"key":"SORTIE","site":"YouTube","type":"Trailer","official":true,"iso_639_1":"fr"}]}"""))
             assertEquals("SORTIE", client.trailer(MediaKind.MOVIE, 7)?.key)
-            assertEquals(7, server.requestCount)
+            assertEquals(6, server.requestCount)
         }
     }
 

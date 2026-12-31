@@ -72,7 +72,7 @@ class TmdbClient(
     // Bandes-annonces déjà cherchées, absences comprises (null) : le launcher repasse sans cesse sur
     // les mêmes titres, inutile d'interroger TMDb et YouTube à chaque fois. Le launcher peut tourner des jours sans
     // redémarrer : la réponse expire, pour qu'une bande-annonce sortie entre-temps remplace le teaser.
-    private data class CachedTrailer(val at: Long, val trailer: FrenchTrailer?)
+    private data class CachedTrailer(val at: Long, val trailer: Trailer?)
     private val trailerCache = java.util.concurrent.ConcurrentHashMap<String, CachedTrailer>()
 
     /**
@@ -378,54 +378,70 @@ class TmdbClient(
     }
 
     /**
-     * Bande-annonce en français sur YouTube, ou null : jamais de repli sur la version originale,
-     * même sous-titrée. TMDb d'abord ; il lui manque souvent la VF, ou il n'en a que le teaser : on la cherche
-     * alors sur YouTube avec le titre français de la fiche.
+     * Bande-annonce sur YouTube, ou null. Dans l'ordre : la française nette de TMDb, une française en HD trouvée sur
+     * YouTube avec le titre français de la fiche, l'anglaise en HD de TMDb, puis une française floue.
      */
-    suspend fun trailer(kind: MediaKind, id: Int): FrenchTrailer? = cachedTrailer("${kind.path}:$id") {
-        orYoutube(tmdbTrailer(kind, id)) { youtube, fullOnly ->
+    suspend fun trailer(kind: MediaKind, id: Int): Trailer? = cachedTrailer("${kind.path}:$id") {
+        orYoutube(tmdbTrailers(kind, id)) { youtube, hdOnly ->
             val item = detail(kind, id)
-            youtube.find(item.displayTitle, item.year, series = kind == MediaKind.TV, fullOnly = fullOnly)
+            youtube.find(item.displayTitle, item.year, series = kind == MediaKind.TV, hdOnly = hdOnly)
         }
     }
 
     /**
-     * Bande-annonce en français d'un titre. La fiche TMDb connue fait foi ; sans elle, on passe par la
-     * recherche et on garde la première bande-annonce trouvée parmi les fiches de ce nom, puis YouTube.
+     * Bande-annonce d'un titre. La fiche TMDb connue fait foi ; sans elle, on passe par la recherche et on garde la
+     * première bande-annonce française trouvée parmi les fiches de ce nom, puis YouTube, puis l'anglaise.
      */
-    suspend fun trailer(kind: MediaKind, title: String, year: Int?, knownId: Int?): FrenchTrailer? {
+    suspend fun trailer(kind: MediaKind, title: String, year: Int?, knownId: Int?): Trailer? {
         if (knownId != null) return trailer(kind, knownId)
         return cachedTrailer("${kind.path}:$title:$year") {
-            val known = resolveIds(kind, title, year).firstNotNullOfOrNull { tmdbTrailer(kind, it) }
-            orYoutube(known) { youtube, fullOnly -> youtube.find(title, year, series = kind == MediaKind.TV, fullOnly = fullOnly) }
+            var known = TmdbTrailers(null, null)
+            for (id in resolveIds(kind, title, year)) {
+                val found = tmdbTrailers(kind, id)
+                if (found.french != null) {
+                    known = found
+                    break
+                }
+                if (known.english == null) known = found
+            }
+            orYoutube(known) { youtube, hdOnly ->
+                youtube.find(title, year, series = kind == MediaKind.TV, hdOnly = hdOnly)
+            }
         }
     }
 
+    /** Ce que TMDb a de mieux dans chaque langue. */
+    private class TmdbTrailers(val french: TmdbVideo?, val english: TmdbVideo?)
+
     /**
-     * [known] si c'est une vraie bande-annonce, sinon celle que [search] trouve sur YouTube. Un teaser connu
-     * de TMDb ne cède la place qu'à une vraie bande-annonce, et reste si la recherche échoue.
+     * Applique l'ordre de [trailer]. Un teaser français net vaut mieux que l'anglaise, mais cède à une vraie
+     * bande-annonce française. Une recherche YouTube qui échoue ne retire rien à ce que TMDb a donné.
      */
-    private inline fun orYoutube(known: TmdbVideo?, search: (YoutubeTrailers, fullOnly: Boolean) -> YoutubeVideo?): FrenchTrailer? {
-        val found = known?.let { FrenchTrailer(it.key, teaser = !it.isTrailer) }
-        if (youtube == null || found?.teaser == false) return found
-        if (found == null) return search(youtube, false)?.asTrailer()
+    private inline fun orYoutube(known: TmdbTrailers, search: (YoutubeTrailers, hdOnly: Boolean) -> YoutubeVideo?): Trailer? {
+        val french = known.french?.let { Trailer(it.key, teaser = !it.isTrailer) }
+        // Taille 0 : TMDb ne la donne pas, rien ne dit que la vidéo est floue.
+        val sharp = known.french != null && (known.french.size == 0 || known.french.size >= HD)
+        if (sharp && french?.teaser == false) return french
+        val best = if (sharp) french else known.english?.let { Trailer(it.key, teaser = !it.isTrailer, english = true) } ?: french
+        if (youtube == null) return best
         return try {
-            search(youtube, true)?.asTrailer()
+            search(youtube, best != null)?.asTrailer()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (best == null) throw e
             null
-        } ?: found
+        } ?: best
     }
 
-    private fun YoutubeVideo.asTrailer() = FrenchTrailer(id, isTeaser)
+    private fun YoutubeVideo.asTrailer() = Trailer(id, isTeaser)
 
     /**
      * Bande-annonce en français d'un film ou d'une série qui passe à la télé, dont on n'a que le nom et, pour un film,
      * l'année. Le nom doit être exactement le même. Entre homonymes, l'année tranche pour un film, sinon il en faut un
      * nettement plus connu que les autres : mieux vaut l'image du programme que la bande-annonce d'un autre titre.
      */
-    suspend fun broadcastTrailer(kind: MediaKind, title: String, year: Int?): FrenchTrailer? = cachedTrailer("tv:${kind.path}:$title:$year") {
+    suspend fun broadcastTrailer(kind: MediaKind, title: String, year: Int?): Trailer? = cachedTrailer("tv:${kind.path}:$title:$year") {
         val wanted = plainWords(title)
         val candidates = get<TmdbPage>("/search/${kind.path}", mapOf("query" to title)).results
             .filter { item -> listOf(item.title, item.name, item.originalTitle, item.originalName).any { it != null && plainWords(it) == wanted } }
@@ -435,25 +451,25 @@ class TmdbClient(
         val item = candidates.firstOrNull()
             ?.takeIf { best -> candidates.drop(1).all { it.popularity * CLEARLY_BETTER_KNOWN < best.popularity } }
             ?: return@cachedTrailer null
-        trailer(kind, item.id)
-            // La fiche peut porter un nom plus long (« NCIS : Enquêtes spéciales »), et YouTube celui de la télé. Les
-            // bandes-annonces d'une série sont datées de leur saison, pas de ses débuts.
-            ?: youtube?.find(title, item.year.takeIf { kind == MediaKind.MOVIE }, series = kind == MediaKind.TV)?.asTrailer()
+        val found = trailer(kind, item.id)
+        if (found != null && !found.english) return@cachedTrailer found
+        // La fiche peut porter un nom plus long (« NCIS : Enquêtes spéciales »), et YouTube celui de la télé. Les
+        // bandes-annonces d'une série sont datées de leur saison, pas de ses débuts.
+        if (plainWords(item.displayTitle) == wanted) return@cachedTrailer found
+        youtube?.find(title, item.year.takeIf { kind == MediaKind.MOVIE }, series = kind == MediaKind.TV, hdOnly = found != null)?.asTrailer()
+            ?: found
     }
 
-    private inline fun cachedTrailer(key: String, load: () -> FrenchTrailer?): FrenchTrailer? {
+    private inline fun cachedTrailer(key: String, load: () -> Trailer?): Trailer? {
         val known = trailerCache[key]?.takeIf { now() - it.at < TRAILER_TTL_MS }
             ?: CachedTrailer(now(), load()).also { trailerCache[key] = it }
         return known.trailer
     }
 
-    private suspend fun tmdbTrailer(kind: MediaKind, id: Int): TmdbVideo? =
-        handPicked(kind, id) ?: pickFrenchTrailer(get<TmdbVideos>("/${kind.path}/$id/videos", mapOf("language" to "fr-FR")).results)
-
-    /** La vidéo de [HAND_PICKED], si YouTube l'a toujours : elle évite alors la requête à TMDb. */
-    private suspend fun handPicked(kind: MediaKind, id: Int): TmdbVideo? {
-        val key = HAND_PICKED[id]?.takeIf { kind == MediaKind.MOVIE } ?: return null
-        return if (youtube?.isEmbeddable(key) == true) TmdbVideo(key, site = "YouTube", type = "Trailer") else null
+    /** Les deux langues tiennent dans une seule requête. */
+    private suspend fun tmdbTrailers(kind: MediaKind, id: Int): TmdbTrailers {
+        val all = get<TmdbVideos>("/${kind.path}/$id/videos", mapOf("language" to "fr-FR", "include_video_language" to "fr,en")).results
+        return TmdbTrailers(pickFrenchTrailer(all), pickEnglishTrailer(all))
     }
 
     /**
@@ -477,6 +493,20 @@ class TmdbClient(
                 .thenByDescending { minOf(it.size, FULL_HD) },
         ).firstOrNull()
 
+    /** Meilleure bande-annonce anglaise en HD, ou null : floue, elle ne vaut pas mieux que la française. */
+    private fun pickEnglishTrailer(all: List<TmdbVideo>): TmdbVideo? =
+        all.filter {
+            it.site.equals("YouTube", ignoreCase = true) && it.key.isNotBlank() &&
+                it.language.equals("en", ignoreCase = true) && it.size >= HD &&
+                (it.isTrailer || it.isTeaser) &&
+                !ENGLISH_EXCERPT.containsMatchIn(plainWords(it.name))
+        }.sortedWith(
+            compareByDescending<TmdbVideo> { it.isTrailer }
+                .thenByDescending { "trailer" in it.name.lowercase() }
+                .thenByDescending { it.official }
+                .thenByDescending { minOf(it.size, FULL_HD) },
+        ).firstOrNull()
+
     companion object {
         private const val BASE = "https://api.themoviedb.org/3"
         private const val IMAGE = "https://image.tmdb.org/t/p"
@@ -488,6 +518,7 @@ class TmdbClient(
         private val ORIGINAL_VERSION = Regex("""\b(vost\w*|vo|v\.o|subtitled)\b|\bsous[- ]titr""", RegexOption.IGNORE_CASE)
         /** Nom d'un extrait ou d'un résumé, que TMDb range parfois parmi les bandes-annonces. */
         private val EXCERPT = Regex("""\b(clip|extraits?|resume|making of)\b""")
+        private val ENGLISH_EXCERPT = Regex("""\b(clip|scene|sizzle|promo|featurette|making of|box set|review|reaction)\b""")
         /** Nom d'une vidéo doublée en français, même si la VOST y est aussi citée. */
         private val FRENCH_DUB = Regex("""\b(vf[fq]?|version française)\b""", RegexOption.IGNORE_CASE)
         /** Pages TMDb agrégées pour les Nouveautés (20 résultats par page). */
@@ -506,16 +537,6 @@ class TmdbClient(
         private const val LOGO_CHECK_MS = 3_000L
 
         private const val HD = 720
-        /**
-         * Films dont la seule bande-annonce française de TMDb est très abîmée, et une meilleure copie vérifiée à l'œil.
-         * Pas de règle automatique : sur YouTube, beaucoup de vidéos dites HD sont de vieilles copies agrandies,
-         * parfois plus laides, ou la bande-annonce d'une suite.
-         */
-        private val HAND_PICKED = mapOf(
-            603 to "T2b7l9zSMho", // Matrix
-            863 to "AdvU-DIR4uw", // Toy Story 2
-            9340 to "VWo5MKznBwM", // Les Goonies
-        )
         private const val FULL_HD = 1080
 
         /** S'ajoute aux 6 h de cache réseau des réponses TMDb (voir HomingApp). */

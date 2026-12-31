@@ -22,7 +22,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** Une vidéo trouvée par la recherche YouTube. [seconds] est null si la durée est absente (direct). */
-data class YoutubeVideo(val id: String, val title: String, val seconds: Int?) {
+data class YoutubeVideo(val id: String, val title: String, val seconds: Int?, val channel: String = "") {
     /** « Teaser », ou « bande-annonce teaser » : pas encore la vraie bande-annonce. */
     val isTeaser: Boolean get() = namesTeaser(title)
 }
@@ -39,21 +39,19 @@ class YoutubeTrailers(private val http: OkHttpClient, private val baseUrl: Strin
 
     /**
      * [series] : le titre est une série, et les films du même nom ne comptent pas.
-     * [fullOnly] : une vraie bande-annonce ou rien, les teasers ne comptent pas.
+     * [hdOnly] : une vraie bande-annonce en HD ou rien, quand on a déjà de quoi se passer d'elle.
      *
      * YouTube ne dit la définition d'une vidéo que par son filtre « HD ». On cherche donc avec lui, et sans lui
-     * seulement s'il ne donne aucune vraie bande-annonce : une seconde requête pour ces titres-là, pas pour les autres.
+     * seulement s'il ne donne rien et qu'on n'a rien d'autre.
      */
-    suspend fun find(title: String, year: Int?, series: Boolean = false, fullOnly: Boolean = false): YoutubeVideo? {
+    suspend fun find(title: String, year: Int?, series: Boolean = false, hdOnly: Boolean = false): YoutubeVideo? {
         val query = listOfNotNull(title, year?.toString(), "bande annonce VF").joinToString(" ")
-        val hd = search(query, hd = true)
-        val (hdTeasers, hdTrailers) = rankFrenchTrailers(hd, title, year, series).partition { it.isTeaser }
-        val checked = hdTrailers.take(MAX_CHECKED)
-        checked.firstOrNull { isEmbeddable(it.id) }?.let { return it }
-        // Les teasers HD restent en lice, devant ceux de la seconde recherche.
-        return rankFrenchTrailers((hdTeasers + search(query, hd = false)).distinctBy { it.id }, title, year, series)
-            .filterNot { it in checked || (fullOnly && it.isTeaser) }
-            .take(MAX_CHECKED).firstOrNull { isEmbeddable(it.id) }
+        val hd = rankFrenchTrailers(search(query, hd = true), title, year, series)
+            .filterNot { it.isTeaser || plainWords(it.channel) in FAKE_HD }.take(MAX_CHECKED)
+        hd.firstOrNull { isEmbeddable(it.id) }?.let { return it }
+        if (hdOnly) return null
+        return rankFrenchTrailers(search(query, hd = false), title, year, series)
+            .filterNot { it in hd }.take(MAX_CHECKED).firstOrNull { isEmbeddable(it.id) }
     }
 
     private suspend fun search(query: String, hd: Boolean): List<YoutubeVideo> {
@@ -77,7 +75,7 @@ class YoutubeTrailers(private val http: OkHttpClient, private val baseUrl: Strin
     }
 
     /** Certaines vidéos ne se lisent que sur YouTube : oEmbed les refuse, et notre lecteur aussi. */
-    suspend fun isEmbeddable(id: String): Boolean {
+    private suspend fun isEmbeddable(id: String): Boolean {
         val url = "$baseUrl/oembed".toHttpUrl().newBuilder()
             .addQueryParameter("url", "https://www.youtube.com/watch?v=$id")
             .addQueryParameter("format", "json")
@@ -122,7 +120,7 @@ private fun JsonObject.toVideo(): YoutubeVideo? {
     val seconds = youtubeText(this["lengthText"]).split(":").map { it.trim().toIntOrNull() }
         .takeIf { parts -> parts.none { it == null } }
         ?.fold(0) { total, part -> total * 60 + part!! }
-    return YoutubeVideo(id, title, seconds)
+    return YoutubeVideo(id, title, seconds, youtubeText(this["ownerText"]))
 }
 
 /** YouTube écrit un texte soit en « simpleText », soit en morceaux « runs ». */
@@ -193,6 +191,8 @@ private val DRESSING = setOf(
     "film", "serie", "saison", "le", "la", "du", "de", "en", "4k", "hd",
     "disney", "pixar", "marvel", "netflix",
 )
+/** Chaînes qui publient en « HD » de vieilles copies agrandies, avec leur publicité, ou le mauvais film (vérifié à l'œil). */
+private val FAKE_HD = setOf("films exclu", "retro movie trailers", "cine concept", "julca edit")
 private val ARTICLES = setOf("le", "la", "du", "de", "en")
 private val FILM = Regex("\\b(film|cinema)\\b")
 private val SERIES_LABEL = Regex("\\b(saison|serie|episodes?|semaine)\\b")
