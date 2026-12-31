@@ -28,9 +28,6 @@ fenetres_windows='Add-Type -Name F -Namespace W -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-[DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint t, byte[] i);
-[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder t, int n);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder t, int n);
 "@
 '
@@ -49,9 +46,12 @@ touches_windows() {
         Add-Type -AssemblyName System.Windows.Forms
         $h = [W.F]::FindWindow([NullString]::Value, "'"$1"'")
         if ($h -eq [IntPtr]::Zero) { "Fenêtre introuvable : '"$1"'" }
-        [W.F]::keybd_event(0x12, 0, 0, [IntPtr]::Zero)
-        [void][W.F]::SetForegroundWindow($h)
-        [W.F]::keybd_event(0x12, 0, 2, [IntPtr]::Zero)
+        # Déjà devant, la fenêtre prendrait Alt pour son menu et perdrait la touche suivante.
+        if ([W.F]::GetForegroundWindow() -ne $h) {
+            [W.F]::keybd_event(0x12, 0, 0, [IntPtr]::Zero)
+            [void][W.F]::SetForegroundWindow($h)
+            [W.F]::keybd_event(0x12, 0, 2, [IntPtr]::Zero)
+        }
         Start-Sleep -Milliseconds 500
         [System.Windows.Forms.SendKeys]::SendWait("'"$2"'")'
 }
@@ -75,17 +75,6 @@ fenetre_devant() {
         $t = New-Object System.Text.StringBuilder 200
         [void][W.F]::GetWindowText([W.F]::GetForegroundWindow(), $t, 200)
         "$t"' | tr -d '\r'
-}
-
-clavier() {
-    powershell -NoProfile -Command "$fenetres_windows"'
-        $b = New-Object byte[] 72; $b[0] = 72
-        [void][W.F]::GetGUIThreadInfo(0, $b)
-        foreach ($o in 8, 16) {
-            $h = [IntPtr][BitConverter]::ToInt64($b, $o); $c = New-Object System.Text.StringBuilder 200; $p = 0
-            [void][W.F]::GetClassName($h, $c, 200); $t = [W.F]::GetWindowThreadProcessId($h, [ref]$p)
-            "ESSAI '"$1"' champ $o fenetre $h classe $c fil $t programme $p drapeaux $($b[4])"
-        }'
 }
 
 # Sans tube : avec pipefail, une commande absente ferait échouer la recherche.
@@ -155,13 +144,10 @@ if [ "$(uname -s)" != Darwin ]; then
     fi
     if [ "${RUNNER_OS:-}" = Windows ]; then
         # Un clic donne le clavier à Chromium : Échap doit quand même sortir du plein écran, puis fermer.
-        clavier avant
         touches_windows Homing '{F11}'
         sleep 2
-        clavier f11
         touches_sur_place '' clic
         capture_windows bande-annonce-plein-ecran
-        clavier clic
         touches_sur_place '{ESC}' clic
         sleep 2
         capture_windows bande-annonce-retour
