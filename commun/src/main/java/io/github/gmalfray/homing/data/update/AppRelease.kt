@@ -41,7 +41,7 @@ data class AppVersion(val numbers: List<Int>, val stage: Stage, val step: Int = 
 data class AppRelease(
     val name: String,
     val version: AppVersion,
-    val apkUrl: String,
+    val url: String,
     val size: Long,
     /** Empreinte SHA-256 donnée par GitHub, en hexadécimal ; null si elle manque. */
     val sha256: String?,
@@ -68,20 +68,20 @@ internal data class GithubAsset(
 
 /**
  * La version la plus récente de [releases] si elle dépasse [current]. Une version de test n'est proposée qu'à
- * un appareil qui en utilise déjà une.
+ * un appareil qui en utilise déjà une, et seulement si elle a un fichier [fileType].
  */
-internal fun newerRelease(releases: List<GithubRelease>, current: AppVersion): AppRelease? = releases
+internal fun newerRelease(releases: List<GithubRelease>, current: AppVersion, fileType: String): AppRelease? = releases
     .filter { !it.draft }
     .mapNotNull { release ->
         val version = AppVersion.parse(release.tag) ?: return@mapNotNull null
         if (version <= current || (current.stage == Stage.FINAL && (version.stage != Stage.FINAL || release.prerelease))) return@mapNotNull null
-        val apk = release.assets.firstOrNull { it.name.endsWith(".apk") && it.url.startsWith("https://") } ?: return@mapNotNull null
+        val file = release.assets.firstOrNull { it.name.endsWith(fileType) && it.url.startsWith("https://") } ?: return@mapNotNull null
         AppRelease(
             name = release.tag.removePrefix("v"),
             version = version,
-            apkUrl = apk.url,
-            size = apk.size,
-            sha256 = apk.digest.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase(),
+            url = file.url,
+            size = file.size,
+            sha256 = file.digest.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase(),
             notes = releaseNotes(release.body),
         )
     }

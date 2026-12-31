@@ -20,21 +20,13 @@ import java.security.cert.X509Certificate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Remet un APK à Android. Séparé de [Updater] pour que celui-ci se teste sans appareil. */
-interface ApkInstaller {
-    /** Raison pour laquelle cet APK ne peut pas remplacer l'app installée, ou null s'il convient. */
-    fun refusal(apk: File): String?
-
-    /** Demande l'installation. [onFailure] peut être appelé après coup, si Android refuse. */
-    suspend fun install(apk: File, onFailure: (String) -> Unit)
-}
-
 /**
  * Installation par une session d'Android. Une app ordinaire ne peut pas installer sans accord : Android demande
  * d'autoriser Homing à le faire, puis de confirmer. Depuis Android 12, il peut se passer de cette confirmation, car
  * Homing se remplace lui-même.
  */
-class SessionInstaller(private val context: Context) : ApkInstaller {
+class SessionInstaller(private val context: Context) : UpdateInstaller {
+    override val fileType = ".apk"
     private val packages get() = context.packageManager
     private var onFailure: (String) -> Unit = {}
 
@@ -63,8 +55,8 @@ class SessionInstaller(private val context: Context) : ApkInstaller {
     val allowed: Boolean get() = runCatching { packages.canRequestPackageInstalls() }.getOrDefault(true)
 
     @Suppress("DEPRECATION") // L'équivalent récent ne lit pas la signature d'un fichier APK sur toutes les versions d'Android.
-    override fun refusal(apk: File): String? {
-        val info = packages.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES) ?: return "Le fichier reçu n'est pas une application lisible."
+    override fun refusal(file: File): String? {
+        val info = packages.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNATURES) ?: return "Le fichier reçu n'est pas une application lisible."
         val own = installed()
         val signed = certificates(info)
         return when {
@@ -76,7 +68,7 @@ class SessionInstaller(private val context: Context) : ApkInstaller {
         }
     }
 
-    override suspend fun install(apk: File, onFailure: (String) -> Unit) {
+    override suspend fun install(file: File, onFailure: (String) -> Unit) {
         this.onFailure = onFailure
         results
         withContext(Dispatchers.IO) {
@@ -85,7 +77,7 @@ class SessionInstaller(private val context: Context) : ApkInstaller {
             installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(context.packageName)
-                setSize(apk.length())
+                setSize(file.length())
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 }
@@ -93,8 +85,8 @@ class SessionInstaller(private val context: Context) : ApkInstaller {
             val id = installer.createSession(params)
             try {
                 installer.openSession(id).use { session ->
-                    session.openWrite("homing.apk", 0, apk.length()).use { output ->
-                        apk.inputStream().use { it.copyTo(output) }
+                    session.openWrite("homing.apk", 0, file.length()).use { output ->
+                        file.inputStream().use { it.copyTo(output) }
                         session.fsync(output)
                     }
                     // Android complète l'intention avec le résultat : elle doit rester modifiable.

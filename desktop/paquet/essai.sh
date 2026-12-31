@@ -27,6 +27,12 @@ touches_windows() {
         Start-Sleep -Milliseconds 500
         [System.Windows.Forms.SendKeys]::SendWait("'"$1"'")'
 }
+# Sans tube : avec pipefail, une commande absente ferait échouer la recherche.
+chromium_tourne() {
+    local liste
+    if [ "$(uname -s)" = Linux ]; then liste=$(ps -ef); else liste=$(tasklist //fi "IMAGENAME eq jcef_helper.exe"); fi
+    [[ "$liste" == *jcef_helper* ]]
+}
 app="desktop/build/compose/binaries/main/app"
 
 case "$(uname -s)" in
@@ -53,6 +59,25 @@ if ! kill -0 "$homing" 2>/dev/null; then
     exit 1
 fi
 kill "$homing"
+# Sans FUSE, l'AppImage lance l'app dans un second programme, qui garderait le verrou de Homing.
+[ "$(uname -s)" = Linux ] && pkill -f appimage_extracted_
+
+# Bande-annonce : Chromium démarre-t-il dans le paquet ? YouTube peut refuser la vidéo à un serveur de GitHub.
+if [ "$(uname -s)" != Darwin ]; then
+    sleep 3
+    export HOMING_BANDE_ANNONCE=Q0Mn9gbujFo
+    if [ "$(uname -s)" = Linux ]; then APPIMAGE_EXTRACT_AND_RUN=1 paquet/*.AppImage & else "$app/Homing/Homing.exe" & fi
+    homing=$!
+    unset HOMING_BANDE_ANNONCE
+    sleep 25
+    if [ "$(uname -s)" = Linux ]; then import -window root capture/bande-annonce.png; else capture_windows bande-annonce; fi
+    if ! kill -0 "$homing" 2>/dev/null || ! chromium_tourne; then
+        echo "La bande-annonce ne s'ouvre pas dans Homing." >&2
+        exit 1
+    fi
+    kill "$homing"
+    sleep 3
+fi
 
 # Installateur Windows : accepte la licence, installe, et garde une capture de chaque écran.
 if [ "${RUNNER_OS:-}" = Windows ]; then
@@ -78,4 +103,33 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
         echo "L'installateur n'a rien installé, voir les captures." >&2
         exit 1
     fi
+    touches_windows '{ENTER}'
+
+    # Mise à jour comme depuis l'app : même script, version suivante, dossier avec espace et accents.
+    GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER + 1)) ./gradlew :desktop:packageMsi || exit 1
+    maj="$(mktemp -d)/été à jour"
+    mkdir "$maj"
+    cp desktop/build/compose/binaries/main/msi/*.msi "$maj/homing-suivante.msi"
+    sed 's/\r*$/\r/' desktop/src/main/resources/installer.cmd > "$maj/installer.cmd"
+    "$LOCALAPPDATA/Homing/Homing.exe" &
+    sleep 10
+    pid=$(powershell -NoProfile -Command '(Get-Process Homing | Select-Object -Last 1).Id' | tr -d '\r')
+    (cd "$maj" && HOMING_PID=$pid HOMING_FILE="$(cygpath -aw homing-suivante.msi)" \
+        HOMING_APP="$(cygpath -w "$LOCALAPPDATA/Homing/Homing.exe")" MSYS2_ARG_CONV_EXCL='*' cmd.exe /c installer.cmd) &
+    sleep 5
+    powershell -NoProfile -Command 'Stop-Process -Name Homing -Force'
+    voulue="0.0.$((GITHUB_RUN_NUMBER + 1))"
+    for _ in $(seq 45); do
+        sleep 2
+        etat=$(powershell -NoProfile -Command '
+            $i = New-Object -ComObject WindowsInstaller.Installer
+            $codes = $i.GetType().InvokeMember("RelatedProducts", "GetProperty", $null, $i, @("{9B54881E-40C3-4429-A8AA-DA36088FA1B4}"))
+            $v = @($codes | ForEach-Object { $i.GetType().InvokeMember("ProductInfo", "GetProperty", $null, $i, @([string]$_, "VersionString")) }) -join "+"
+            "$v $(@(Get-Process Homing -ErrorAction SilentlyContinue).Count -gt 0)"' | tr -d '\r')
+        [ "$etat" = "$voulue True" ] && break
+    done
+    sleep 8
+    capture_windows mise-a-jour
+    echo "Après la mise à jour : $etat (voulu : $voulue True)"
+    [ "$etat" = "$voulue True" ]
 fi

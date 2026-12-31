@@ -2,7 +2,6 @@ package io.github.gmalfray.homing.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.gmalfray.homing.BuildConfig
 import io.github.gmalfray.homing.HomingApp
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.plex.PlexDirectory
@@ -61,8 +60,3 @@ internal fun VoiceSearchButton(
 internal fun launcherIsHome(app: HomingApp) = false
 
 internal fun progressChanged(app: HomingApp) = Unit
-
-/** Version installée. La mise à jour depuis l'app n'existe pas encore sur ordinateur. */
-@Composable
-internal fun UpdateRows(settings: AppSettings) =
-    StatusBanner(true, "Version ${BuildConfig.VERSION_NAME}", "Les nouvelles versions sont annoncées sur la page de Homing.")

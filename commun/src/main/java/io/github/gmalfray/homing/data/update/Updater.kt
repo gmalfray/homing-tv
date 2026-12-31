@@ -29,13 +29,25 @@ data class UpdateState(
     val checked: Boolean = false,
     /** Part téléchargée, de 0 à 1 ; null hors téléchargement. */
     val progress: Float? = null,
-    /** L'APK est sur l'appareil et contrôlé. */
+    /** Le fichier est sur l'appareil et contrôlé. */
     val ready: Boolean = false,
-    /** L'APK est en train d'être remis à Android. */
+    /** Le fichier est en train d'être remis au système. */
     val installing: Boolean = false,
     val error: String? = null,
 ) {
     val busy get() = checking || progress != null || installing
+}
+
+/** Remet le fichier d'une nouvelle version au système. Séparé de [Updater] pour que celui-ci se teste sans appareil. */
+interface UpdateInstaller {
+    /** Fin du nom du fichier publié pour cet appareil. */
+    val fileType: String
+
+    /** Raison pour laquelle ce fichier ne peut pas remplacer l'app installée, ou null s'il convient. */
+    fun refusal(file: File): String?
+
+    /** Demande l'installation. [onFailure] peut être appelé après coup, si le système refuse. */
+    suspend fun install(file: File, onFailure: (String) -> Unit)
 }
 
 /** Échec dont le message est destiné à l'écran. */
@@ -43,13 +55,13 @@ class UpdateException(message: String) : IOException(message)
 
 /**
  * Mises à jour de Homing, prises dans les versions publiées sur GitHub (sans compte ni jeton : le dépôt doit être
- * public). L'APK est téléchargé dans [dir], contrôlé, puis remis à Android par [installer].
+ * public). Le fichier est téléchargé dans [dir], contrôlé, puis remis au système par [installer].
  */
 class Updater(
     private val http: OkHttpClient,
     private val dir: File,
     private val currentName: String,
-    private val installer: ApkInstaller,
+    private val installer: UpdateInstaller,
     private val releasesUrl: String = RELEASES_URL,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -74,7 +86,7 @@ class Updater(
                 .header("Accept", "application/vnd.github+json")
                 .cacheControl(CacheControl.FORCE_NETWORK)
                 .build()
-            val release = newerRelease(AppJson.decodeFromString<List<GithubRelease>>(http.text(request)), current)
+            val release = newerRelease(AppJson.decodeFromString<List<GithubRelease>>(http.text(request)), current, installer.fileType)
             checkedAt = now()
             val ready = withContext(Dispatchers.IO) {
                 dir.listFiles()?.forEach { if (release == null || it.name != fileFor(release).name) it.delete() }
@@ -92,7 +104,7 @@ class Updater(
         }
     }
 
-    /** Télécharge la version trouvée, sans l'installer. Vrai si l'APK est prêt. */
+    /** Télécharge la version trouvée, sans l'installer. Vrai si le fichier est prêt. */
     suspend fun download(byUser: Boolean = false): Boolean = downloadLock.withLock {
         val release = mutable.value.release ?: return@withLock false
         if (mutable.value.ready && fileFor(release).isFile) return@withLock true
@@ -114,7 +126,7 @@ class Updater(
         }
     }
 
-    /** Télécharge si besoin, puis demande l'installation à Android, qui affiche sa confirmation. */
+    /** Télécharge si besoin, puis demande l'installation au système. */
     suspend fun install() {
         if (mutable.value.installing || !download(byUser = true)) return
         val release = mutable.value.release ?: return
@@ -125,20 +137,20 @@ class Updater(
             throw e
         } catch (e: Exception) {
             ErrorReport.note("Mise à jour · installation", e)
-            mutable.update { it.copy(error = "Android n'a pas pu lancer l'installation. Réessaie.") }
+            mutable.update { it.copy(error = "L'installation n'a pas pu commencer. Réessaie.") }
         } finally {
             mutable.update { it.copy(installing = false) }
         }
     }
 
-    private fun fileFor(release: AppRelease) = File(dir, "homing-${release.name}.apk")
+    private fun fileFor(release: AppRelease) = File(dir, "homing-${release.name}${installer.fileType}")
 
     private suspend fun fetch(release: AppRelease) {
         dir.mkdirs()
         val part = File(dir, "${fileFor(release).name}.part")
         try {
             val sha = MessageDigest.getInstance("SHA-256")
-            http.newCall(Request.Builder().url(release.apkUrl).cacheControl(CacheControl.Builder().noStore().build()).build()).execute().use { response ->
+            http.newCall(Request.Builder().url(release.url).cacheControl(CacheControl.Builder().noStore().build()).build()).execute().use { response ->
                 if (!response.isSuccessful) throw HttpException(response.code, "HTTP ${response.code}")
                 val body = response.body ?: throw IOException("Réponse vide")
                 var done = 0L

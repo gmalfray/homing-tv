@@ -44,6 +44,8 @@ import io.github.gmalfray.homing.ui.LocalBackStack
 import io.github.gmalfray.homing.ui.LocalFullscreen
 import io.github.gmalfray.homing.ui.LocalWindowSize
 import io.github.gmalfray.homing.ui.Palette
+import io.github.gmalfray.homing.ui.TrailerBrowser
+import io.github.gmalfray.homing.ui.TrailerPlayerScreen
 import io.github.gmalfray.homing.ui.WindowFrame
 import io.github.gmalfray.homing.ui.WithFestiveDay
 import java.awt.Dimension
@@ -53,6 +55,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
 import kotlin.concurrent.thread
+import kotlin.system.exitProcess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import okhttp3.Dispatcher
@@ -67,7 +70,8 @@ fun main() {
     app.start()
     thread(isDaemon = true) { addToLinuxMenu() }
     SingletonImageLoader.setSafe { imageLoader(it, app) }
-    application {
+    application(exitProcessOnExit = false) {
+        app.quit = ::exitApplication
         val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize())
         val frame = remember { WindowFrame(state) }
         val back = remember { BackStack() }
@@ -99,7 +103,10 @@ fun main() {
                 HomingTheme {
                     WithFestiveDay {
                         Box(Modifier.fillMaxSize().background(Palette.Night)) {
-                            AppNav(startRoute = null, fromLauncher = false, onLeave = ::exitApplication)
+                            // Essai des paquets sur GitHub : seulement cette bande-annonce, sans compte ni réglages.
+                            val trailerOnly = remember { System.getenv("HOMING_BANDE_ANNONCE") }
+                            if (trailerOnly != null) TrailerPlayerScreen(trailerOnly, onBack = ::exitApplication)
+                            else AppNav(startRoute = null, fromLauncher = false, onLeave = ::exitApplication)
                             BrandIntro(app.firstContentReady, afterSplash = false)
                             Notices(app, Modifier.align(Alignment.BottomCenter))
                         }
@@ -108,6 +115,8 @@ fun main() {
             }
         }
     }
+    TrailerBrowser.stop()
+    exitProcess(0)
 }
 
 /** Taille de départ, réduite sur un petit écran : la barre de titre doit rester visible. */
