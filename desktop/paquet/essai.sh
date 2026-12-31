@@ -116,7 +116,7 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
         etat=$(powershell -NoProfile -Command '
             $i = New-Object -ComObject WindowsInstaller.Installer
             $codes = $i.GetType().InvokeMember("RelatedProducts", "GetProperty", $null, $i, @("{9B54881E-40C3-4429-A8AA-DA36088FA1B4}"))
-            $v = @($codes | ForEach-Object { $i.GetType().InvokeMember("ProductInfo", "GetProperty", $null, $i, @($_, "VersionString")) }) -join "+"
+            $v = @($codes | ForEach-Object { $i.GetType().InvokeMember("ProductInfo", "GetProperty", $null, $i, @([string]$_, "VersionString")) }) -join "+"
             "$v $(@(Get-Process Homing -ErrorAction SilentlyContinue).Count -gt 0)"' | tr -d '\r')
         [ "$etat" = "$voulue True" ] && break
     done
