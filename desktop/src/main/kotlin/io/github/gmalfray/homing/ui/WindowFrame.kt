@@ -17,6 +17,7 @@ internal class WindowFrame(private val state: WindowState) {
     private var normal: Rectangle? = null
     private var before = WindowPlacement.Floating
     private var settling: Timer? = null
+    private var toggledAt = -REPEAT_MS
 
     /** Null dès que la fenêtre se ferme : l'interroger ensuite fait planter Skiko. */
     private val live: ComposeWindow? get() = window?.takeIf { it.isDisplayable }
@@ -43,15 +44,19 @@ internal class WindowFrame(private val state: WindowState) {
         if (settling == null && !full && w.placement == WindowPlacement.Floating) normal = w.bounds
     }
 
-    fun toggle() = if (full) leave() else enter()
+    /** Une touche gardée enfoncée ou un geste répété ne compte qu'une fois : le bureau n'a pas encore répondu au premier. */
+    fun toggle() {
+        val now = uptimeMs()
+        if (settling != null || now - toggledAt < REPEAT_MS) return
+        toggledAt = now
+        if (full) leave() else enter()
+    }
+
+    fun exit() { if (full) leave() }
 
     private fun enter() {
-        // Sortie à peine finie : la vraie place de la fenêtre est celle d'avant cette sortie.
-        if (settling != null) settled()
-        else {
-            before = state.placement
-            noteNormal()
-        }
+        before = state.placement
+        noteNormal()
         state.placement = WindowPlacement.Fullscreen
     }
 
@@ -64,29 +69,32 @@ internal class WindowFrame(private val state: WindowState) {
         settled()
         state.placement = WindowPlacement.Floating
         w.placement = WindowPlacement.Floating
+        val maximize = before == WindowPlacement.Maximized
         var checks = 0
         var good = 0
-        var sized = normal == null
+        var askedAt = -REPLY_CHECKS
+        var resizes = 0
+        var sized = false
         settling = Timer(CHECK_MS) {
             val now = live
             if (now == null || ++checks > MAX_CHECKS) return@Timer settled()
-            val asWanted = when {
-                !sized || before != WindowPlacement.Maximized -> now.placement == WindowPlacement.Floating && (normal == null || now.bounds == normal)
-                else -> now.placement == WindowPlacement.Maximized && state.placement == WindowPlacement.Maximized
-            }
-            if (asWanted) {
-                if (++good < STEADY_CHECKS) return@Timer
-                if (sized || before != WindowPlacement.Maximized) return@Timer settled()
-                sized = true
-            }
-            good = 0
-            // Un bureau qui impose sa propre taille ne doit pas empêcher d'agrandir.
-            if (checks >= MAX_SIZING) sized = true
-            if (sized && before == WindowPlacement.Maximized) {
-                state.placement = WindowPlacement.Maximized
-                now.placement = WindowPlacement.Maximized
-            } else {
-                normal?.let { now.bounds = it }
+            val asWanted = if (sized) now.placement == WindowPlacement.Maximized
+            else now.placement == WindowPlacement.Floating && (normal == null || now.bounds == normal)
+            good = if (asWanted) good + 1 else 0
+            val replied = checks - askedAt >= REPLY_CHECKS
+            when {
+                sized && good >= STEADY_CHECKS -> settled()
+                // Deux demandes de taille au plus : au-delà, c'est le bureau ou l'utilisateur qui en veut une autre.
+                !sized && (good >= STEADY_CHECKS || (replied && resizes == MAX_RESIZES)) -> if (maximize) { sized = true; good = 0; askedAt = -REPLY_CHECKS } else settled()
+                asWanted || !replied -> Unit
+                sized -> {
+                    askedAt = checks
+                    // Une seule des deux voies à la fois : sous Linux, Java demande d'inverser l'état agrandi, et une
+                    // seconde demande annule la première.
+                    if (state.placement != WindowPlacement.Maximized) state.placement = WindowPlacement.Maximized
+                    else now.placement = WindowPlacement.Maximized
+                }
+                else -> { askedAt = checks; resizes++; normal?.let { now.bounds = it } }
             }
         }.apply { start() }
     }
@@ -98,9 +106,13 @@ internal class WindowFrame(private val state: WindowState) {
 }
 
 private const val NOTE_MS = 300
+private const val REPEAT_MS = 500L
 private const val CHECK_MS = 100
 private const val STEADY_CHECKS = 3
-private const val MAX_SIZING = 10
+
+/** Temps laissé au bureau pour répondre à une demande, en vérifications. */
+private const val REPLY_CHECKS = 5
+private const val MAX_RESIZES = 2
 private const val MAX_CHECKS = 30
 
 internal val LocalFullscreen = staticCompositionLocalOf<WindowFrame> { error("Fenêtre absente") }

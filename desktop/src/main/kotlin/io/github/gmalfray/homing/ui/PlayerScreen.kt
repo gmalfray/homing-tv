@@ -194,7 +194,7 @@ private fun Playback(
     // Le plein écran ouvert pour la vidéo se referme avec elle : les autres écrans n'ont pas de bouton pour en sortir.
     DisposableEffect(frame) {
         val already = frame.full
-        onDispose { if (!already && frame.full) frame.toggle() }
+        onDispose { if (!already) frame.exit() }
     }
 
     fun position() = player.currentPositionMillis.value
