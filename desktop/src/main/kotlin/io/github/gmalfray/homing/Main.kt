@@ -52,6 +52,7 @@ import java.awt.Toolkit
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
+import kotlin.concurrent.thread
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import okhttp3.Dispatcher
@@ -64,6 +65,7 @@ fun main() {
     Toolkit.getDefaultToolkit()
     val app = HomingApp(Folders.files, Folders.cache)
     app.start()
+    thread(isDaemon = true) { addToLinuxMenu() }
     SingletonImageLoader.setSafe { imageLoader(it, app) }
     application {
         val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize())
@@ -87,7 +89,7 @@ fun main() {
                 }
             },
         ) {
-            remember { window.minimumSize = Dimension(420, 480); frame.window = window }
+            remember { window.minimumSize = Dimension(420, 480); frame.attach(window) }
             CompositionLocalProvider(
                 LocalApp provides app,
                 LocalBackStack provides back,

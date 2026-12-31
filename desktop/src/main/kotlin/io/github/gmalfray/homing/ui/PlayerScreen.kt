@@ -191,6 +191,12 @@ private fun Playback(
     var pointer by remember { mutableStateOf(Offset.Unspecified) }
     fun touch() { lastInteraction = uptimeMs(); chained = 0; controlsVisible = true }
 
+    // Le plein écran ouvert pour la vidéo se referme avec elle : les autres écrans n'ont pas de bouton pour en sortir.
+    DisposableEffect(frame) {
+        val already = frame.full
+        onDispose { if (!already) frame.exit() }
+    }
+
     fun position() = player.currentPositionMillis.value
 
     fun seekTo(ms: Long) {
@@ -518,7 +524,7 @@ private fun Playback(
         val hasTracks = tracks.count { it.type == "audio" } > 1 || tracks.any { it.type == "sub" }
         AnimatedVisibility(commands, enter = fadeIn(), exit = fadeOut()) {
             PlayerControls(
-                PlayerStatus(playerTitle(current), playerSubtitle(current), logo, state.playWhenReady, showSpinner, positionMs, scrubMs, durationMs, loaded, preview = null as ImageBitmap?, factsShown = showFacts),
+                PlayerStatus(playerTitle(current), playerSubtitle(current), logo, state.playWhenReady, showSpinner, positionMs, scrubMs, durationMs, loaded, preview = null as ImageBitmap?, factsShown = showFacts, fullscreen = frame.full),
                 PlayerActions(
                     onBack = onExit,
                     onToggle = ::togglePlay,
