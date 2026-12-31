@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Français : aussi pour les messages que Windows affiche de lui-même. -->
+<Include>
+  <?define JpProductLanguage=1036 ?>
+</Include>

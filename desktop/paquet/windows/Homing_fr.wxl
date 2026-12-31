@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Met l'installateur en français : WiX a déjà ses écrans traduits, il ne manque que ces deux messages de jpackage. -->
+<WixLocalization Culture="fr-fr" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1252">
+  <String Id="Homing.DowngradeErrorMessage">Une version plus récente de [ProductName] est déjà installée.</String>
+  <String Id="Homing.DisallowUpgradeErrorMessage">Une version plus ancienne de [ProductName] est déjà installée.</String>
+</WixLocalization>
