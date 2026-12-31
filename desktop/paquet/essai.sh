@@ -33,6 +33,13 @@ chromium_tourne() {
     if [ "$(uname -s)" = Linux ]; then liste=$(ps -ef); else liste=$(tasklist //fi "IMAGENAME eq jcef_helper.exe"); fi
     [[ "$liste" == *jcef_helper* ]]
 }
+# Le "kill" de Git Bash tue aussi les programmes qu'il croit lancés par Homing, parfois ce script lui-même.
+ferme() {
+    case "$(uname -s)" in
+        Linux|Darwin) kill "$homing" ;;
+        *) taskkill //F //IM Homing.exe >/dev/null; taskkill //F //IM jcef_helper.exe >/dev/null 2>&1 ;;
+    esac
+}
 app="desktop/build/compose/binaries/main/app"
 
 case "$(uname -s)" in
@@ -58,7 +65,7 @@ if ! kill -0 "$homing" 2>/dev/null; then
     echo "Homing s'est arrêté tout seul." >&2
     exit 1
 fi
-kill "$homing"
+ferme
 # Sans FUSE, l'AppImage lance l'app dans un second programme, qui garderait le verrou de Homing.
 [ "$(uname -s)" = Linux ] && pkill -f appimage_extracted_
 
@@ -75,7 +82,7 @@ if [ "$(uname -s)" != Darwin ]; then
         echo "La bande-annonce ne s'ouvre pas dans Homing." >&2
         exit 1
     fi
-    kill "$homing"
+    ferme
     sleep 3
 fi
 

@@ -42,18 +42,21 @@ sw_vers; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType 
 open paquet/*.dmg
 sleep 6
 capture 1-image-disque
-souris touche 36
-sleep 8
+# Demande d'accès au réseau local, posée au premier lancement par essai.sh : bouton Autoriser.
+souris clic 713 402
+sleep 2
 capture 2-image-ouverte
 ls /Volumes
+osascript -e 'tell application "Finder" to close every window' &
+sleep 2
 hdiutil detach /Volumes/Homing 2>/dev/null
 installe paquet/*.dmg
 codesign -dv "$installee" 2>&1 | grep -i "signature\|identifier\|flags"
-spctl --assess -vv "$installee"
+spctl --assess -v "$installee"
 
 # 2. Le fichier porte la marque d'un téléchargement : que dit macOS ?
 xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$installee"
-open "$installee"
+open "$installee" &
 sleep 10
 capture 3-telecharge
 pgrep -fl MacOS/Homing || echo "macOS n'a pas laissé Homing s'ouvrir."

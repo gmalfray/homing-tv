@@ -151,7 +151,8 @@ compose.desktop.application {
         targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
         description = "Tes films et séries Plex"
         vendor = "gmalfray"
-        licenseFile.set(rootProject.file("LICENSE"))
+        // Pas sur Mac : l'image disque s'ouvrirait sur une licence à accepter, en anglais.
+        if (mpvTarget != "macos-arm64") licenseFile.set(rootProject.file("LICENSE"))
         linux { iconFile.set(project.file("paquet/homing.png")) }
         windows {
             packageVersion = windowsVersion(versionLabel)
@@ -167,6 +168,13 @@ compose.desktop.application {
         macOS {
             iconFile.set(project.file("paquet/homing.icns"))
             bundleID = "io.github.gmalfray.homing"
+            // Affiché par macOS au premier lancement, quand il demande l'accès au réseau local.
+            infoPlist {
+                extraKeysRawXml = """
+                    <key>NSLocalNetworkUsageDescription</key>
+                    <string>Homing lit tes films et tes séries sur ton serveur Plex, qui est souvent sur ton réseau.</string>
+                """.trimIndent()
+            }
         }
     }
 }
