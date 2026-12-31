@@ -65,7 +65,7 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
         exit 1
     fi
     touches_windows '%a'
-    touches_windows '%i'
+    touches_windows '{ENTER}'
     sleep 1
     capture_windows installateur-2-en-cours
     for _ in $(seq 30); do
