@@ -104,7 +104,7 @@ fun main() {
                 // Une fois la fenêtre affichée : mise devant plus tôt, Java ne la saurait pas active et l'accueil attendrait.
                 while (!window.isShowing) delay(50)
                 delay(500)
-                if (!window.isActive) bringToFront(window)
+                bringToFront(window)
             }
             CompositionLocalProvider(
                 LocalApp provides app,

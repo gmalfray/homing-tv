@@ -225,7 +225,7 @@ fi
 
 # TEMPORAIRE : deux versions numérotées comme les vraies, pour essayer la mise à jour dans une machine Windows.
 if [ "${RUNNER_OS:-}" = Windows ] && [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
-    for v in 93 94; do
+    for v in 95 96; do
         HOMING_VERSION_NAME=1.0.0-beta$v ./gradlew -q :desktop:packageMsi || exit 1
         cp desktop/build/compose/binaries/main/msi/*.msi "capture/homing-1.0.0-beta$v.msi"
     done

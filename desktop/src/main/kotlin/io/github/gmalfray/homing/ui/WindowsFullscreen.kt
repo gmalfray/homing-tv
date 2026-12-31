@@ -10,6 +10,8 @@ import com.sun.jna.Pointer
  */
 internal fun bringToFront(window: ComposeWindow) {
     fun call(name: String, vararg arguments: Any?) = Function.getFunction("user32", name).invokeInt(arguments)
+    // Demandé à Windows : Java se croit parfois active alors qu'elle est derrière.
+    if (Function.getFunction("user32", "GetForegroundWindow").invokePointer(emptyArray()) == Pointer(window.windowHandle)) return
     call("keybd_event", VK_MENU, 0, 0, Pointer.NULL)
     call("SetForegroundWindow", Pointer(window.windowHandle))
     call("keybd_event", VK_MENU, 0, KEYEVENTF_KEYUP, Pointer.NULL)

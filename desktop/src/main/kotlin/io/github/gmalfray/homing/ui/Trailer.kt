@@ -27,19 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.gmalfray.homing.data.reported
+import java.awt.BorderLayout
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent
 import javax.swing.JPanel
-import javax.swing.SwingUtilities
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 /** Bande-annonce dans Homing, ou dans le navigateur si Chromium n'est pas livré avec ce paquet. */
 @Composable
@@ -47,21 +42,15 @@ fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit) {
     val frame = LocalFullscreen.current
     val onKey = { key: Int -> if (key == KeyEvent.VK_F11 || frame.full) frame.toggle() else onBack() }
     val browser = LocalUriHandler.current
-    val density = LocalDensity.current
     var opened by remember(videoKey) { mutableStateOf<TrailerBrowser.Page?>(null) }
-    var loaded by remember(videoKey) { mutableStateOf(false) }
-    var room by remember { mutableStateOf(IntSize.Zero) }
-    var shown by remember(videoKey) { mutableStateOf(false) }
     LaunchedEffect(videoKey) {
         if (TrailerBrowser.available) TrailerBrowser.prepare()
-        if (TrailerBrowser.available) opened = TrailerBrowser.open(videoKey, frame.windowsHandle, onKey) { playing -> if (playing) shown = true else loaded = true }
+        if (TrailerBrowser.available) opened = TrailerBrowser.open(videoKey, frame.windowsHandle, onKey)
         if (opened == null) {
             runCatching { browser.openUri("https://www.youtube.com/watch?v=$videoKey") }.reported("Bande-annonce · navigateur")
             onBack()
         }
     }
-    // La vidéo n'a pas commencé d'elle-même : YouTube a sans doute quelque chose à dire ou à demander.
-    if (loaded && !shown) LaunchedEffect(videoKey) { delay(START_MS); shown = true }
     OnBack(onBack)
     DisposableEffect(frame) { onDispose { frame.exit() } }
     val page = opened
@@ -89,50 +78,14 @@ fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit) {
             Text("Bande-annonce", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = Palette.Text)
             IconButton({ frame.toggle() }) { Icon(Icons.Default.Fullscreen, "Plein écran", tint = Palette.Text) }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { room = it }) {
-            if (!shown) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Palette.Text)
-            // Une ligne en bas tant que la vidéo n'a pas commencé : Chromium ne démarre que s'il est dans la fenêtre.
-            if (page != null) SwingPanel(
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            // Ce rond laisse la place à celui de la page, qui reste jusqu'à la vidéo.
+            if (page == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Palette.Text)
+            else SwingPanel(
                 background = Color.Black,
-                modifier = if (shown) Modifier.fillMaxSize() else Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp),
-                factory = { TrailerPanel(page) },
-                update = { it.place(shown, with(density) { room.height.toDp().value.roundToInt() }) },
+                modifier = Modifier.fillMaxSize(),
+                factory = { JPanel(BorderLayout()).apply { background = java.awt.Color.BLACK; add(page.component, BorderLayout.CENTER) } },
             )
         }
     }
 }
-
-/**
- * Tient la page hors de la fenêtre, à sa taille, jusqu'à ce que la vidéo commence : Chromium est blanc avant sa première image.
- * À sa taille exacte : YouTube choisit la qualité d'après elle, et la changer ensuite ferait voir un instant une image décalée.
- */
-private class TrailerPanel(private val page: TrailerBrowser.Page) : JPanel(null) {
-    private var shown = false
-    private var fullHeight = 0
-
-    init {
-        background = java.awt.Color.BLACK
-        add(page.component)
-    }
-
-    override fun addNotify() {
-        super.addNotify()
-        SwingUtilities.invokeLater(page::start)
-    }
-
-    fun place(now: Boolean, fullHeight: Int) {
-        if (now == shown && fullHeight == this.fullHeight) return
-        shown = now
-        this.fullHeight = fullHeight
-        revalidate()
-    }
-
-    override fun doLayout() {
-        if (shown) page.component.setBounds(0, 0, width, height)
-        // Un pixel dépasse dans le coin en bas à droite : entièrement cachée, la page ne lancerait pas la vidéo.
-        else page.component.setBounds(width - 1, 0, width, fullHeight)
-    }
-}
-
-/** Temps laissé à la vidéo pour commencer une fois la page chargée. */
-private const val START_MS = 5_000L
