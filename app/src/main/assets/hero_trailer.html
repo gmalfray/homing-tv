@@ -10,14 +10,14 @@
      ce qui evite le spinner de chargement YouTube sur une zone noire. Pendant le tampon, l'image hero
      reste visible dessous. */
   /* L'app donne a la page la place exacte de l'image, en 16/9 : la video y est entiere, sans rognage.
-     Cadre 1,79 fois plus grand, puis reduit d'autant : YouTube dessine ses icones et son titre a taille fixe, donc
-     ceux qu'il pose au depart deviennent 1,79 fois plus petits. L'image garde sa taille.
-     Pas plus grand : YouTube choisit la qualite d'apres la taille du cadre, et ne laisse rien d'autre la regler.
-     1,79 fois 752 points font 1344, comme quand l'apercu occupait tout l'ecran. Mesure du 28/12/2026 (Chrome, ecran
-     1080p) : 1080p jusqu'a 1440, de la 4K a partir de 1680. L'image n'y gagne rien, et la box manque de memoire au
-     point de fermer d'autres applications. */
-  #player { position: fixed; left: -39.3617%; top: -39.3617%; width: 178.7234%; height: 178.7234%; opacity: 0;
-            transition: opacity 400ms ease; transform: scale(0.559524); transform-origin: center center; pointer-events: none; }
+     Cadre 1,43 fois plus grand, puis reduit d'autant : YouTube dessine ses icones et son titre a taille fixe, donc
+     ceux qu'il pose au depart deviennent 1,43 fois plus petits. L'image garde sa taille.
+     Pas plus grand : YouTube choisit la qualite d'apres la taille du cadre en pixels de l'ecran, et ne laisse rien
+     d'autre la regler. Il prend la plus haute dont 85 % tiennent dans le cadre (lu dans son lecteur le 31/12/2026) :
+     le 1440p a partir de 2176 pixels de large, la 4K a partir de 3264. Le cadre en fait 2144 (1072 points), donc
+     1080p au plus. L'image n'y gagnerait rien, et la box manque de memoire au point de fermer d'autres applications. */
+  #player { position: fixed; left: -21.2766%; top: -21.2766%; width: 142.5532%; height: 142.5532%; opacity: 0;
+            transition: opacity 400ms ease; transform: scale(0.701493); transform-origin: center center; pointer-events: none; }
   #player.ready { opacity: 1; }
 </style>
 </head>
