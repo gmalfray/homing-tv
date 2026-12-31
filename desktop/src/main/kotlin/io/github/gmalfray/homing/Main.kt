@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
@@ -85,6 +87,8 @@ fun main() {
             title = "Homing",
             onPreviewKeyEvent = { event ->
                 if (event.type != KeyEventType.KeyDown) false
+                // Sur Mac, le système garde F11 pour lui : le raccourci habituel y est ctrl cmd F.
+                else if (event.key == Key.F && event.isCtrlPressed && event.isMetaPressed) { frame.toggle(); true }
                 else when (event.key) {
                     Key.F11 -> { frame.toggle(); true }
                     // Échap : d'abord le plein écran, puis ce qui est ouvert, puis l'écran d'avant.

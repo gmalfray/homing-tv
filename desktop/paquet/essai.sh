@@ -131,5 +131,7 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
     sleep 8
     capture_windows mise-a-jour
     echo "Après la mise à jour : $etat (voulu : $voulue True)"
-    [ "$etat" = "$voulue True" ]
+    [ "$etat" = "$voulue True" ] || exit 1
 fi
+
+if [ "$(uname -s)" = Darwin ]; then desktop/paquet/essai-mac.sh; fi

@@ -119,6 +119,12 @@ dependencies {
 // La CI lance `assembleDebug` : elle vérifie ainsi que le code commun se compile toujours sans Android.
 tasks.register("assembleDebug") { dependsOn("classes") }
 
+/** Réglages d'un Homing d'essai relié au faux serveur Plex, voir paquet/essai-mac.sh. */
+tasks.register<JavaExec>("prepareEssai") {
+    mainClass = "io.github.gmalfray.homing.RecetteKt"
+    classpath = sourceSets.test.get().runtimeClasspath
+}
+
 /**
  * Windows ne remplace une version que si son numéro change, et ignore « -beta5 » : 1.0.0-beta5 devient 1.0.5, 1.0.0 devient
  * 1.0.999. Un essai prend le numéro du lancement de GitHub.
