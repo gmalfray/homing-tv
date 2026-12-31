@@ -53,6 +53,8 @@ if ! kill -0 "$homing" 2>/dev/null; then
     exit 1
 fi
 kill "$homing"
+# Sans FUSE, l'AppImage lance l'app dans un second programme, qui garderait le verrou de Homing.
+[ "$(uname -s)" = Linux ] && pkill -f appimage_extracted_
 
 # Bande-annonce : Chromium démarre-t-il dans le paquet ? YouTube peut refuser la vidéo à un serveur de GitHub.
 if [ "$(uname -s)" != Darwin ]; then
