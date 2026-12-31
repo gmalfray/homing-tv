@@ -116,6 +116,8 @@ internal object TrailerBrowser {
             "--disable-background-networking",
             "--disable-component-update",
             "--no-first-run",
+            // Rien à cacher ici : sinon Chromium demande à GNOME un trousseau de clés, et la vidéo attend la réponse.
+            "--password-store=basic".takeIf { system == Os.LINUX },
             "--lang=fr",
             "--accept-lang=fr-FR,fr",
             // La fenêtre de Java passe toujours par X11, même sous Wayland.
