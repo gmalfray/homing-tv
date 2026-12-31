@@ -117,15 +117,6 @@ if [ "$(uname -s)" != Darwin ]; then
     sleep 3
 fi
 
-# TEMPORAIRE : deux versions numérotées comme les vraies, pour essayer la mise à jour dans une machine Windows.
-if [ "${RUNNER_OS:-}" = Windows ] && [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
-    ls -l paquet
-    for v in 91 92; do
-        HOMING_VERSION_NAME=1.0.0-beta$v ./gradlew -q :desktop:packageMsi || exit 1
-        cp desktop/build/compose/binaries/main/msi/*.msi "capture/homing-1.0.0-beta$v.msi"
-    done
-fi
-
 # Installateur Windows : accepte la licence, installe, et garde une capture de chaque écran.
 if [ "${RUNNER_OS:-}" = Windows ]; then
     degage_windows

@@ -136,13 +136,26 @@ sleep 3
 souris molette 60
 sleep 3
 capture 13-reglages
-clic 540 420
+clic 541 192
 sleep 10
 capture 14-apres-clic
-ls -l /Volumes "$HOMING_DIR/cache/maj"
-kill -0 "$homing" 2>/dev/null && echo "Homing tourne encore."
+# Homing se ferme et l'image de la bêta 92 s'ouvre : le reste, glisser l'app, est fait à la main.
+bilan=0
+if kill -0 "$homing" 2>/dev/null || [ ! -d /Volumes/Homing/Homing.app ]; then
+    echo "La mise à jour n'a pas ouvert l'image disque." >&2
+    bilan=1
+fi
+hdiutil detach /Volumes/Homing -force
+installe "$HOMING_DIR"/cache/maj/*.dmg
+ouvre 15-nouvelle-version
+clic 995 60
+sleep 3
+souris molette 60
+sleep 3
+capture 16-numero
+ferme
 unset JAVA_TOOL_OPTIONS
 sudo sed -i '' '/api.github.com/d' /etc/hosts
 sudo pkill -f faux-serveurs.py
 cat capture/mac-journal.txt capture/mac-github.txt; tail -5 capture/mac-plex.txt
-exit 0
+exit "$bilan"
