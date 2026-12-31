@@ -193,5 +193,5 @@ fun brandedInstaller(look: File): String {
         <UIRef Id="WixUI_ErrorProgressText"/>
         $place
         """.trimIndent(),
-    )
+    ).replace(Regex("""!\(loc\.(Downgrade|DisallowUpgrade)ErrorMessage\)"""), "!(loc.Homing.$1ErrorMessage)")
 }
