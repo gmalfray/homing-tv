@@ -17,6 +17,7 @@ internal class WindowsKeys(private val onKey: (Int) -> Unit) {
     // Gardé ici : Windows l'appelle encore après la fin de [watch].
     private val hook = Hook { code, key, info ->
         val value = Pointer.nativeValue(key).toInt()
+        System.err.println("ESSAI touche code=$code key=$value info=${Pointer.nativeValue(info).toString(16)} fil=${Thread.currentThread().name}")
         if (code < 0 || value !in KEYS) call("CallNextHookEx").invokePointer(arrayOf(Pointer.NULL, code, key, info))
         else {
             // Bit 31 : touche relâchée. Bit 30 : déjà enfoncée, donc une répétition.
@@ -37,7 +38,9 @@ internal class WindowsKeys(private val onKey: (Int) -> Unit) {
     @Synchronized
     private fun watch(thread: Int) {
         if (closed) return
-        call("SetWindowsHookExW").invokePointer(arrayOf(WH_KEYBOARD, hook, Pointer.NULL, thread))?.let(hooks::add)
+        val h = call("SetWindowsHookExW").invokePointer(arrayOf(WH_KEYBOARD, hook, Pointer.NULL, thread))
+        System.err.println("ESSAI crochet fil=$thread resultat=$h erreur=${com.sun.jna.Native.getLastError()}")
+        h?.let(hooks::add)
     }
 
     @Synchronized
