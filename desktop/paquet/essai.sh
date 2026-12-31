@@ -78,4 +78,31 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
         echo "L'installateur n'a rien installé, voir les captures." >&2
         exit 1
     fi
+    touches_windows '{ENTER}'
+
+    # Mise à jour comme depuis l'app : même script, version suivante, dossier avec espace et accents.
+    GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER + 1)) ./gradlew :desktop:packageMsi || exit 1
+    maj="$(mktemp -d)/été à jour"
+    mkdir "$maj"
+    cp desktop/build/compose/binaries/main/msi/*.msi "$maj/homing-suivante.msi"
+    sed 's/\r*$/\r/' desktop/src/main/resources/installer.cmd > "$maj/installer.cmd"
+    "$LOCALAPPDATA/Homing/Homing.exe" &
+    sleep 10
+    pid=$(powershell -NoProfile -Command '(Get-Process Homing | Select-Object -Last 1).Id' | tr -d '\r')
+    (cd "$maj" && HOMING_PID=$pid HOMING_FILE="$(cygpath -aw homing-suivante.msi)" \
+        HOMING_APP="$(cygpath -w "$LOCALAPPDATA/Homing/Homing.exe")" MSYS2_ARG_CONV_EXCL='*' cmd.exe /c installer.cmd) &
+    sleep 5
+    powershell -NoProfile -Command 'Stop-Process -Name Homing -Force'
+    voulue="0.0.$((GITHUB_RUN_NUMBER + 1))"
+    for _ in $(seq 45); do
+        sleep 2
+        etat=$(powershell -NoProfile -Command '
+            $v = (Get-ItemProperty HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/* | Where-Object DisplayName -eq Homing).DisplayVersion -join "+"
+            "$v $(@(Get-Process Homing -ErrorAction SilentlyContinue).Count -gt 0)"' | tr -d '\r')
+        [ "$etat" = "$voulue True" ] && break
+    done
+    sleep 8
+    capture_windows mise-a-jour
+    echo "Après la mise à jour : $etat (voulu : $voulue True)"
+    [ "$etat" = "$voulue True" ]
 fi
