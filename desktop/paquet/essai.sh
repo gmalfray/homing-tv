@@ -27,6 +27,12 @@ touches_windows() {
         Start-Sleep -Milliseconds 500
         [System.Windows.Forms.SendKeys]::SendWait("'"$1"'")'
 }
+# Sans tube : avec pipefail, une commande absente ferait échouer la recherche.
+chromium_tourne() {
+    local liste
+    if [ "$(uname -s)" = Linux ]; then liste=$(ps -ef); else liste=$(tasklist //fi "IMAGENAME eq jcef_helper.exe"); fi
+    [[ "$liste" == *jcef_helper* ]]
+}
 app="desktop/build/compose/binaries/main/app"
 
 case "$(uname -s)" in
@@ -65,7 +71,7 @@ if [ "$(uname -s)" != Darwin ]; then
     unset HOMING_BANDE_ANNONCE
     sleep 25
     if [ "$(uname -s)" = Linux ]; then import -window root capture/bande-annonce.png; else capture_windows bande-annonce; fi
-    if ! kill -0 "$homing" 2>/dev/null || ! (ps -ef; tasklist //fi "IMAGENAME eq jcef_helper.exe") 2>/dev/null | grep -q '[j]cef_helper'; then
+    if ! kill -0 "$homing" 2>/dev/null || ! chromium_tourne; then
         echo "La bande-annonce ne s'ouvre pas dans Homing." >&2
         exit 1
     fi
