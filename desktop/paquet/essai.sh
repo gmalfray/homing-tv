@@ -60,6 +60,15 @@ case "$(uname -s)" in
     *) capture_windows fenetre ;;
 esac
 
+if [ "${RUNNER_OS:-}" = Windows ]; then
+    touches_windows '{F11}'
+    sleep 3
+    capture_windows plein-ecran
+    touches_windows '{F11}'
+    sleep 3
+    capture_windows plein-ecran-retour
+fi
+
 cat capture/journal.txt
 if ! kill -0 "$homing" 2>/dev/null; then
     echo "Homing s'est arrêté tout seul." >&2
@@ -114,8 +123,9 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
 
     # Mise à jour comme depuis l'app : même script, version suivante, dossier avec espace et accents.
     GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER + 1)) ./gradlew :desktop:packageMsi || exit 1
-    maj="$(mktemp -d)/été à jour"
-    mkdir "$maj"
+    # À l'endroit où Homing la télécharge : l'installation ne doit pas effacer ce dossier sous ses propres pieds.
+    maj="$LOCALAPPDATA/gmalfray/Homing/cache/été à jour"
+    mkdir -p "$maj"
     cp desktop/build/compose/binaries/main/msi/*.msi "$maj/homing-suivante.msi"
     sed 's/\r*$/\r/' desktop/src/main/resources/installer.cmd > "$maj/installer.cmd"
     "$LOCALAPPDATA/Homing/Homing.exe" &

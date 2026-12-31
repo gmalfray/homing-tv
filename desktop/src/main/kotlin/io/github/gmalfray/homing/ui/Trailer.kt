@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -18,7 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
@@ -37,17 +41,20 @@ import javax.swing.JPanel
 fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit) {
     val frame = LocalFullscreen.current
     val onKey = { key: Int -> if (key == KeyEvent.VK_F11 || frame.full) frame.toggle() else onBack() }
-    val page = remember(videoKey) { if (TrailerBrowser.available) TrailerBrowser.open(videoKey, onKey) else null }
-    if (page == null) {
-        val browser = LocalUriHandler.current
-        LaunchedEffect(videoKey) {
+    val browser = LocalUriHandler.current
+    var opened by remember(videoKey) { mutableStateOf<TrailerBrowser.Page?>(null) }
+    LaunchedEffect(videoKey) {
+        if (TrailerBrowser.available) TrailerBrowser.prepare()
+        if (TrailerBrowser.available) opened = TrailerBrowser.open(videoKey, onKey)
+        if (opened == null) {
             runCatching { browser.openUri("https://www.youtube.com/watch?v=$videoKey") }.reported("Bande-annonce · navigateur")
             onBack()
         }
-        return
     }
     OnBack(onBack)
-    DisposableEffect(page) {
+    DisposableEffect(frame) { onDispose { frame.exit() } }
+    val page = opened
+    if (page != null) DisposableEffect(page) {
         // Selon le dernier clic, le clavier est à l'app, à la page ou à la zone qui la contient : sans cela, Échap ne sortirait
         // pas toujours du plein écran.
         val keys = KeyEventDispatcher { event ->
@@ -62,7 +69,6 @@ fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit) {
         onDispose {
             keyboard.removeKeyEventDispatcher(keys)
             page.close()
-            frame.exit()
         }
     }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
@@ -73,7 +79,8 @@ fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit) {
             IconButton({ frame.toggle() }) { Icon(Icons.Default.Fullscreen, "Plein écran", tint = Palette.Text) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            SwingPanel(
+            if (page == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Palette.Text)
+            else SwingPanel(
                 background = Color.Black,
                 modifier = Modifier.fillMaxSize(),
                 factory = { JPanel(BorderLayout()).apply { background = java.awt.Color.BLACK; add(page.component, BorderLayout.CENTER) } },

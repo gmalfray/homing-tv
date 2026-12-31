@@ -30,8 +30,12 @@ object Folders {
         Os.LINUX -> (env("XDG_DATA_HOME")?.let(::File) ?: home.resolve(".local/share")).resolve("homing")
     }).apply { mkdirs() }
 
+    /**
+     * Sous Windows, jamais dans AppData/Local/Homing : l'installateur y met l'app, et vide ce dossier au milieu d'une mise à
+     * jour, dont le fichier téléchargé attend dans ce cache.
+     */
     val cache: File = (test?.resolve("cache") ?: when (system) {
-        Os.WINDOWS -> (env("LOCALAPPDATA")?.let(::File) ?: home.resolve("AppData/Local")).resolve("Homing/cache")
+        Os.WINDOWS -> (env("LOCALAPPDATA")?.let(::File) ?: home.resolve("AppData/Local")).resolve("gmalfray/Homing/cache")
         Os.MAC -> home.resolve("Library/Caches/Homing")
         Os.LINUX -> (env("XDG_CACHE_HOME")?.let(::File) ?: home.resolve(".cache")).resolve("homing")
     }).apply { mkdirs() }

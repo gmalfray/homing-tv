@@ -7,8 +7,11 @@ import io.github.gmalfray.homing.system
 import java.awt.Desktop
 import java.awt.event.KeyEvent
 import java.io.File
+import java.io.OutputStream
 import java.net.URI
 import javax.swing.SwingUtilities
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.cef.CefApp
 import org.cef.CefClient
 import org.cef.CefSettings
@@ -45,10 +48,34 @@ internal object TrailerBrowser {
 
     private var app: CefApp? = null
     private var broken = false
+    private var loaded = false
 
     val available: Boolean get() = folder != null && !broken
 
-    /** Page de la bande-annonce ; null si Chromium ne démarre pas. [onKey] reçoit Échap et F11, que la page garderait. */
+    /**
+     * Charge les fichiers de Chromium hors du fil de l'écran. Windows les fait d'abord analyser par son antivirus : la première
+     * fois, cela prend des dizaines de secondes.
+     */
+    suspend fun prepare() = withContext(Dispatchers.IO) {
+        if (loaded) return@withContext
+        runCatching {
+            val folder = folder!!
+            SystemBootstrap.setLoader { }
+            runCatching { System.loadLibrary("jawt") }
+            val libraries = if (system == Os.WINDOWS) listOf("chrome_elf.dll", "libcef.dll", "jcef.dll") else listOf("libjcef.so")
+            libraries.forEach { System.load(File(folder, it).path) }
+            // Lu en entier pour la même raison, avant que Chromium ne le lance.
+            helper(folder).inputStream().use { it.copyTo(OutputStream.nullOutputStream()) }
+        }.onFailure { fail(it) }
+        loaded = true
+    }
+
+    private fun fail(e: Throwable) {
+        broken = true
+        io.github.gmalfray.homing.data.ErrorReport.note("Bande-annonce · Chromium", e)
+    }
+
+    /** Page de la bande-annonce, après [prepare] ; null si Chromium ne démarre pas. [onKey] reçoit Échap et F11, que la page garderait. */
     fun open(videoKey: String, onKey: (Int) -> Unit): Page? = try {
         val client = start(folder!!).createClient()
         client.addKeyboardHandler(object : CefKeyboardHandlerAdapter() {
@@ -79,8 +106,7 @@ internal object TrailerBrowser {
         Page(client, client.createBrowser("$ORIGIN/assets/trailer.html?v=$videoKey", false, false))
     } catch (e: Throwable) {
         // Une bibliothèque absente du système est une erreur, pas une exception : rien ici ne doit fermer Homing.
-        broken = true
-        io.github.gmalfray.homing.data.ErrorReport.note("Bande-annonce · Chromium", e)
+        fail(e)
         null
     }
 
@@ -104,12 +130,8 @@ internal object TrailerBrowser {
     }
 
     private fun start(folder: File): CefApp = app ?: run {
-        SystemBootstrap.setLoader { }
-        runCatching { System.loadLibrary("jawt") }
         // java-cef cherche ses fichiers dans ce chemin.
         System.setProperty("java.library.path", folder.path + File.pathSeparator + System.getProperty("java.library.path"))
-        val libraries = if (system == Os.WINDOWS) listOf("chrome_elf.dll", "libcef.dll", "jcef.dll") else listOf("libjcef.so")
-        libraries.forEach { System.load(File(folder, it).path) }
         val arguments = listOfNotNull(
             "--autoplay-policy=no-user-gesture-required",
             // Aucune requête en dehors de la vidéo.

@@ -25,7 +25,22 @@ clic() {
     IFS=, read -r x y reste <<< "$(fenetre)"
     souris clic $((x + $1)) $((y + $2))
 }
-ouvre() { "$installee/Contents/MacOS/Homing" >> capture/mac-journal.txt 2>&1 & homing=$!; sleep "${1:-12}"; }
+# Attend la fenêtre, puis accepte la demande d'accès au réseau local si macOS la pose. Ces Mac sont lents.
+ouvre() {
+    "$installee/Contents/MacOS/Homing" >> capture/mac-journal.txt 2>&1 &
+    homing=$!
+    for n in $(seq 60); do
+        [[ "$(fenetre)" == *error* ]] || break
+        sleep 1
+    done
+    echo "Fenêtre après $n s : $(fenetre)"
+    sleep 8
+    capture "$1"
+    if [ "$(osascript -e 'tell application "System Events" to count windows of process "UserNotificationCenter"' 2>/dev/null)" != 0 ]; then
+        souris clic 575 321
+        sleep 3
+    fi
+}
 ferme() { kill "$homing" 2>/dev/null; wait "$homing" 2>/dev/null; sleep 2; }
 installe() {
     rm -rf "$installee"
@@ -42,13 +57,6 @@ sw_vers; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType 
 open paquet/*.dmg
 sleep 6
 capture 1-image-disque
-# Demande d'accès au réseau local, posée au premier lancement par essai.sh : bouton Autoriser.
-souris clic 713 402
-sleep 2
-capture 2-image-ouverte
-ls /Volumes
-osascript -e 'tell application "Finder" to close every window' &
-sleep 2
 hdiutil detach /Volumes/Homing 2>/dev/null
 installe paquet/*.dmg
 codesign -dv "$installee" 2>&1 | grep -i "signature\|identifier\|flags"
@@ -60,9 +68,11 @@ open "$installee" &
 sleep 10
 capture 3-telecharge
 pgrep -fl MacOS/Homing || echo "macOS n'a pas laissé Homing s'ouvrir."
-pkill -f MacOS/Homing
-souris touche 53
+# Bouton « Terminé ».
+souris clic 453 335
 sleep 2
+pkill -f MacOS/Homing
+xattr -dr com.apple.quarantine "$installee"
 
 # 3. Un film.
 command -v ffmpeg >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg >/dev/null 2>&1
@@ -76,13 +86,11 @@ for v in 91 92; do
 done
 installe "$travail/91.dmg"
 ./gradlew -q :desktop:prepareEssai --args="$HOMING_DIR http://127.0.0.1:32499" || exit 1
-ouvre
-echo "Fenêtre : $(fenetre)"
-capture 4-accueil
+ouvre 4-accueil
 clic 340 328
-sleep 4
+sleep 5
 capture 5-fiche
-clic 114 329
+clic 122 355
 sleep 8
 capture 6-lecture-a
 sleep 3
@@ -121,15 +129,14 @@ echo "127.0.0.1 api.github.com" | sudo tee -a /etc/hosts >/dev/null
 sudo python3 "$outils/faux-serveurs.py" github "$travail/92.dmg" 1.0.0-beta92 "$travail/tls.pem" > capture/mac-github.txt 2>&1 &
 sleep 2
 export JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=$travail/confiance.jks -Djavax.net.ssl.trustStorePassword=essaiessai"
-ouvre 30
-capture 12-mise-a-jour-prete
-clic 1252 60
+ouvre 12-mise-a-jour-prete
+sleep 20
+clic 975 57
 sleep 3
-clic 700 500
-souris molette 40
-sleep 2
+souris molette 60
+sleep 3
 capture 13-reglages
-clic 680 420
+clic 540 420
 sleep 10
 capture 14-apres-clic
 ls -l /Volumes "$HOMING_DIR/cache/maj"

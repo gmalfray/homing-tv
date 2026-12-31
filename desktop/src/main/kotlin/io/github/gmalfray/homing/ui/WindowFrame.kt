@@ -1,9 +1,14 @@
 package io.github.gmalfray.homing.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
+import io.github.gmalfray.homing.Os
+import io.github.gmalfray.homing.system
 import java.awt.Rectangle
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
@@ -19,6 +24,9 @@ internal class WindowFrame(private val state: WindowState) {
     private var settling: Timer? = null
     private var toggledAt = -REPEAT_MS
 
+    /** Seulement sous Windows, et seulement en plein écran. */
+    private var windows by mutableStateOf<WindowsFullscreen?>(null)
+
     /** Null dès que la fenêtre se ferme : l'interroger ensuite fait planter Skiko. */
     private val live: ComposeWindow? get() = window?.takeIf { it.isDisplayable }
 
@@ -26,7 +34,7 @@ internal class WindowFrame(private val state: WindowState) {
     val full: Boolean
         get() {
             val known = state.placement == WindowPlacement.Fullscreen
-            return known || live?.placement == WindowPlacement.Fullscreen
+            return known || windows != null || live?.placement == WindowPlacement.Fullscreen
         }
 
     fun attach(window: ComposeWindow) {
@@ -55,6 +63,10 @@ internal class WindowFrame(private val state: WindowState) {
     fun exit() { if (full) leave() }
 
     private fun enter() {
+        if (system == Os.WINDOWS) {
+            windows = live?.let(::WindowsFullscreen)?.takeIf { it.enter() }
+            return
+        }
         before = state.placement
         noteNormal()
         state.placement = WindowPlacement.Fullscreen
@@ -66,6 +78,11 @@ internal class WindowFrame(private val state: WindowState) {
      */
     private fun leave() {
         val w = live ?: return
+        windows?.let {
+            it.leave()
+            windows = null
+            return
+        }
         settled()
         state.placement = WindowPlacement.Floating
         w.placement = WindowPlacement.Floating
