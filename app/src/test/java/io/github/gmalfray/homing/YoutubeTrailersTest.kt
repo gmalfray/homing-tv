@@ -9,8 +9,10 @@ import io.github.gmalfray.homing.data.tmdb.YoutubeVideo
 import io.github.gmalfray.homing.data.tmdb.rankFrenchTrailers
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -92,6 +94,75 @@ class YoutubeTrailersTest {
         }
     }
 
+    /** Répond aux recherches selon le filtre HD, accepte toute lecture intégrée sauf [refused]. */
+    private fun serve(server: MockWebServer, tmdb: String, hd: MockResponse, any: MockResponse, refused: String? = null) {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.requestUrl!!.encodedPath) {
+                "/movie/771/videos" -> MockResponse().setBody("""{"results":[$tmdb]}""")
+                "/movie/771" -> MockResponse().setBody("""{"id":771,"title":"Maman, j'ai raté l'avion !","release_date":"1990-11-16"}""")
+                "/youtubei/v1/search" -> if ("EgIgAQ==" in request.body.readUtf8()) hd else any
+                else -> MockResponse().setResponseCode(if (refused != null && request.path!!.contains(refused)) 401 else 200).setBody("{}")
+            }
+        }
+    }
+
+    private fun client(server: MockWebServer): TmdbClient {
+        val base = server.url("/").toString().trimEnd('/')
+        return TmdbClient(OkHttpClient(), base, YoutubeTrailers(OkHttpClient(), base)) { AppSettings(tmdbApiKey = "k") }
+    }
+
+    private val blurry = renderer("FLOUE", "Maman, j'ai raté l'avion (1990) | Bande-annonce VF", "0:32")
+    private val extract = renderer("EXTRAIT", "Maman, j'ai raté l'avion - La Bande Annonce VF", "2:06")
+    private val restored = renderer("NETTE", "Maman, j'ai raté l'avion ! (1990) Bande annonce en VF (restaurée)", "0:32")
+
+    @Test
+    fun `la bande-annonce HD est choisie, en une seule recherche`() = runTest {
+        MockWebServer().use { server ->
+            serve(server, tmdb = "", hd = search(extract, restored), any = search(blurry, extract))
+            assertEquals("NETTE", client(server).trailer(MediaKind.MOVIE, 771)?.key)
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test
+    fun `sans HD lisible, la bande-annonce floue vaut mieux que rien`() = runTest {
+        MockWebServer().use { server ->
+            serve(server, tmdb = "", hd = search(), any = search(blurry))
+            assertEquals("FLOUE", client(server).trailer(MediaKind.MOVIE, 771)?.key)
+        }
+        MockWebServer().use { server ->
+            serve(server, tmdb = "", hd = search(restored), any = search(restored, blurry), refused = "NETTE")
+            assertEquals("FLOUE", client(server).trailer(MediaKind.MOVIE, 771)?.key)
+        }
+    }
+
+    @Test
+    fun `une bande-annonce choisie a la main passe avant TMDb, tant que YouTube l'a`() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("{}"))
+            assertEquals(FrenchTrailer("AdvU-DIR4uw", teaser = false), client(server).trailer(MediaKind.MOVIE, 863))
+            assertEquals("/oembed", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals(1, server.requestCount)
+        }
+        val known = MockResponse().setBody("""{"results":[{"key":"TMDB","site":"YouTube","type":"Trailer","iso_639_1":"fr","size":360}]}""")
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(404))
+            server.enqueue(known)
+            assertEquals("TMDB", client(server).trailer(MediaKind.MOVIE, 863)?.key)
+        }
+        // Le même numéro désigne une autre fiche chez les séries.
+        MockWebServer().use { server ->
+            server.enqueue(known)
+            assertEquals("TMDB", client(server).trailer(MediaKind.TV, 863)?.key)
+        }
+    }
+
+    @Test
+    fun `l'annee departage les videos d'un film ancien, pas celles d'un film recent`() {
+        assertEquals("MATRIX (1999) Bande annonce VF", kept("Matrix", 1999, "MATRIX Bande annonce VF", "MATRIX (1999) Bande annonce VF").first())
+        assertEquals("Barbie Bande annonce VF", kept("Barbie", 2023, "Barbie Bande annonce VF", "Barbie (2023) Bande annonce VF").first())
+    }
+
     private val teaserOnly = MockResponse().setBody("""{"results":[{"key":"TEASER","site":"YouTube","type":"Teaser","official":true,"iso_639_1":"fr"}]}""")
     private val bluey = MockResponse().setBody("""{"id":7,"title":"Bluey, le film","release_date":"2027-08-04"}""")
 
@@ -126,11 +197,12 @@ class YoutubeTrailersTest {
 
             server.enqueue(teaserOnly)
             server.enqueue(bluey)
-            server.enqueue(search(renderer("T2", "Bluey, le film Bande Annonce Teaser VF (2027)")))
+            // Avec le filtre HD, puis sans.
+            repeat(2) { server.enqueue(search(renderer("T2", "Bluey, le film Bande Annonce Teaser VF (2027)"))) }
             assertEquals(FrenchTrailer("TEASER", teaser = true), client.trailer(MediaKind.MOVIE, 7))
             now = 2 * hour
             assertEquals("TEASER", client.trailer(MediaKind.MOVIE, 7)?.key)
-            assertEquals(3, server.requestCount)
+            assertEquals(4, server.requestCount)
 
             now = 4 * hour
             server.enqueue(teaserOnly)
@@ -140,7 +212,7 @@ class YoutubeTrailersTest {
             now = 8 * hour
             server.enqueue(MockResponse().setBody("""{"results":[{"key":"SORTIE","site":"YouTube","type":"Trailer","official":true,"iso_639_1":"fr"}]}"""))
             assertEquals("SORTIE", client.trailer(MediaKind.MOVIE, 7)?.key)
-            assertEquals(6, server.requestCount)
+            assertEquals(7, server.requestCount)
         }
     }
 
@@ -148,7 +220,7 @@ class YoutubeTrailersTest {
     fun `une serie sans fiche TMDb connue ne prend pas la bande-annonce du film`() = runTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"results":[]}"""))
-            server.enqueue(search(renderer("FILM", "Bluey, le film | Bande-annonce Officielle")))
+            repeat(2) { server.enqueue(search(renderer("FILM", "Bluey, le film | Bande-annonce Officielle"))) }
             val base = server.url("/").toString().trimEnd('/')
             val client = TmdbClient(OkHttpClient(), base, YoutubeTrailers(OkHttpClient(), base)) { AppSettings(tmdbApiKey = "k") }
             assertNull(client.trailer(MediaKind.TV, "Bluey", 2018, null))
@@ -158,7 +230,7 @@ class YoutubeTrailersTest {
     @Test
     fun `aucune VF nulle part ne rend rien`() = runTest {
         MockWebServer().use { server ->
-            server.enqueue(search(renderer("EN", "The Cat in the Hat Official Trailer")))
+            repeat(2) { server.enqueue(search(renderer("EN", "The Cat in the Hat Official Trailer"))) }
             assertNull(YoutubeTrailers(OkHttpClient(), server.url("/").toString().trimEnd('/')).find("Le Chat chapeauté", 2026))
         }
     }

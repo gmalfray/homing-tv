@@ -448,7 +448,13 @@ class TmdbClient(
     }
 
     private suspend fun tmdbTrailer(kind: MediaKind, id: Int): TmdbVideo? =
-        pickFrenchTrailer(get<TmdbVideos>("/${kind.path}/$id/videos", mapOf("language" to "fr-FR")).results)
+        handPicked(kind, id) ?: pickFrenchTrailer(get<TmdbVideos>("/${kind.path}/$id/videos", mapOf("language" to "fr-FR")).results)
+
+    /** La vidéo de [HAND_PICKED], si YouTube l'a toujours : elle évite alors la requête à TMDb. */
+    private suspend fun handPicked(kind: MediaKind, id: Int): TmdbVideo? {
+        val key = HAND_PICKED[id]?.takeIf { kind == MediaKind.MOVIE } ?: return null
+        return if (youtube?.isEmbeddable(key) == true) TmdbVideo(key, site = "YouTube", type = "Trailer") else null
+    }
 
     /**
      * Meilleure bande-annonce française, ou null. TMDb classe aussi en « fr » les versions originales
@@ -500,6 +506,16 @@ class TmdbClient(
         private const val LOGO_CHECK_MS = 3_000L
 
         private const val HD = 720
+        /**
+         * Films dont la seule bande-annonce française de TMDb est très abîmée, et une meilleure copie vérifiée à l'œil.
+         * Pas de règle automatique : sur YouTube, beaucoup de vidéos dites HD sont de vieilles copies agrandies,
+         * parfois plus laides, ou la bande-annonce d'une suite.
+         */
+        private val HAND_PICKED = mapOf(
+            603 to "T2b7l9zSMho", // Matrix
+            863 to "AdvU-DIR4uw", // Toy Story 2
+            9340 to "VWo5MKznBwM", // Les Goonies
+        )
         private const val FULL_HD = 1080
 
         /** S'ajoute aux 6 h de cache réseau des réponses TMDb (voir HomingApp). */
