@@ -11,7 +11,12 @@ capture_windows() {
         $z = [System.Windows.Forms.SystemInformation]::VirtualScreen
         $i = New-Object System.Drawing.Bitmap $z.Width, $z.Height
         [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($z.Location, [System.Drawing.Point]::Empty, $z.Size)
-        $i.Save("capture/'"$1"'.png")'
+        $i.Save("capture/'"$1"'.png")
+        $i.Save("image.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)'
+    # Aussi dans le journal, pour voir l'écran sans télécharger l'artefact.
+    echo "::group::$1.jpg"
+    base64 -w 1000 image.jpg
+    echo "::endgroup::"
 }
 
 touches_windows() {
@@ -51,9 +56,14 @@ kill "$homing"
 
 # Installateur Windows : accepte la licence, installe, et garde une capture de chaque écran.
 if [ "${RUNNER_OS:-}" = Windows ]; then
-    msiexec //i "$(cygpath -w paquet/*.msi)" //l*v "$(cygpath -w capture)\\installation.txt" &
+    # Sans cette variable, Git Bash prend les options pour des chemins.
+    MSYS2_ARG_CONV_EXCL='*' msiexec /i "$(cygpath -aw paquet/*.msi)" '/l*v' "$(cygpath -aw capture)\\installation.txt" &
     sleep 8
     capture_windows installateur-1-licence
+    if [ ! -f capture/installation.txt ]; then
+        echo "L'installateur ne s'est pas ouvert, voir la capture." >&2
+        exit 1
+    fi
     touches_windows '%a'
     touches_windows '%i'
     sleep 1
