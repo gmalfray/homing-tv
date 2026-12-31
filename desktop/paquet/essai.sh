@@ -19,6 +19,11 @@ capture_windows() {
     echo "::endgroup::"
 }
 
+# Réduit la console de la machine, qui sinon passe devant Homing et reçoit les touches.
+degage_windows() {
+    [ "${RUNNER_OS:-}" != Windows ] || powershell -NoProfile -Command '(New-Object -ComObject Shell.Application).MinimizeAll()'
+}
+
 touches_windows() {
     powershell -NoProfile -Command '
         Add-Type -AssemblyName System.Windows.Forms
@@ -81,6 +86,7 @@ ferme
 # Bande-annonce : Chromium démarre-t-il dans le paquet ? YouTube peut refuser la vidéo à un serveur de GitHub.
 if [ "$(uname -s)" != Darwin ]; then
     sleep 3
+    degage_windows
     export HOMING_BANDE_ANNONCE=Q0Mn9gbujFo
     if [ "$(uname -s)" = Linux ]; then APPIMAGE_EXTRACT_AND_RUN=1 paquet/*.AppImage & else "$app/Homing/Homing.exe" & fi
     homing=$!
@@ -97,6 +103,7 @@ fi
 
 # Installateur Windows : accepte la licence, installe, et garde une capture de chaque écran.
 if [ "${RUNNER_OS:-}" = Windows ]; then
+    degage_windows
     # Sans cette variable, Git Bash prend les options pour des chemins.
     MSYS2_ARG_CONV_EXCL='*' msiexec /i "$(cygpath -aw paquet/*.msi)" '/l*v' "$(cygpath -aw capture)\\installation.txt" &
     sleep 8
@@ -128,6 +135,7 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
     mkdir -p "$maj"
     cp desktop/build/compose/binaries/main/msi/*.msi "$maj/homing-suivante.msi"
     sed 's/\r*$/\r/' desktop/src/main/resources/installer.cmd > "$maj/installer.cmd"
+    degage_windows
     "$LOCALAPPDATA/Homing/Homing.exe" &
     sleep 10
     pid=$(powershell -NoProfile -Command '(Get-Process Homing | Select-Object -Last 1).Id' | tr -d '\r')
