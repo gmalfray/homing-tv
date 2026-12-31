@@ -71,6 +71,12 @@ internal fun rememberFadingImage(url: String?, @Suppress("UNUSED_PARAMETER") fad
 /** Touches de la télécommande : aucune ici. */
 internal val remoteKeysAllowed = false
 
+/** Compilation d'essai, ou Homing lancé sans son paquet : rien à remplacer. */
+internal val HomingApp.testBuild: Boolean get() = updateInstaller.testBuild
+
+/** Ce qui va se passer, pour que la fermeture de Homing ne surprenne pas. */
+internal fun installHint(app: HomingApp): String = app.updateInstaller.hint + " Tes réglages sont conservés."
+
 /** Message bref en bas de la fenêtre. */
 internal fun HomingApp.say(message: String) {
     notices.tryEmit(message)

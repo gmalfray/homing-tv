@@ -1,6 +1,6 @@
 package io.github.gmalfray.homing
 
-import io.github.gmalfray.homing.data.update.ApkInstaller
+import io.github.gmalfray.homing.data.update.UpdateInstaller
 import io.github.gmalfray.homing.data.update.AppVersion
 import io.github.gmalfray.homing.data.update.GithubAsset
 import io.github.gmalfray.homing.data.update.GithubRelease
@@ -32,11 +32,14 @@ class UpdaterTest {
     @Before fun start() = server.start()
     @After fun stop() = server.shutdown()
 
-    private class FakeInstaller(val refuse: String? = null) : ApkInstaller {
+    private class FakeInstaller(val refuse: String? = null) : UpdateInstaller {
+        override val fileType = ".apk"
         val installed = mutableListOf<File>()
-        override fun refusal(apk: File) = refuse
-        override suspend fun install(apk: File, onFailure: (String) -> Unit) { installed += apk }
+        override fun refusal(file: File) = refuse
+        override suspend fun install(file: File, onFailure: (String) -> Unit) { installed += file }
     }
+
+    private fun newest(releases: List<GithubRelease>, current: AppVersion) = newerRelease(releases, current, ".apk")
 
     private fun v(name: String) = AppVersion.parse(name)!!
 
@@ -45,7 +48,7 @@ class UpdaterTest {
         assets = if (apk) listOf(GithubAsset("homing.apk", 3, "", "https://example.org/$tag.apk")) else emptyList(),
     )
 
-    private fun updater(installer: ApkInstaller, now: () -> Long = { 0L }) =
+    private fun updater(installer: UpdateInstaller, now: () -> Long = { 0L }) =
         Updater(OkHttpClient(), tmp.root, "0.1.0-rc6", installer, server.url("/releases").toString(), now)
 
     @Test fun versionsAreOrdered() {
@@ -59,27 +62,38 @@ class UpdaterTest {
 
     @Test fun picksTheMostRecentWhateverTheOrder() {
         val list = listOf(release("v0.1.0-rc7"), release("v0.1.0-rc10"), release("v0.1.0-rc1", prerelease = false))
-        assertEquals("0.1.0-rc10", newerRelease(list, v("0.1.0-rc6"))?.name)
-        assertNull(newerRelease(list, v("0.1.0-rc10")))
+        assertEquals("0.1.0-rc10", newest(list, v("0.1.0-rc6"))?.name)
+        assertNull(newest(list, v("0.1.0-rc10")))
     }
 
     @Test fun aFinalVersionIsNotOfferedTestVersions() {
         val list = listOf(release("v0.2.0-rc1"), release("v0.1.1"))
-        assertEquals("0.1.1", newerRelease(list, v("0.1.0"))?.name)
-        assertEquals("0.2.0-rc1", newerRelease(list, v("0.1.0-rc6"))?.name)
+        assertEquals("0.1.1", newest(list, v("0.1.0"))?.name)
+        assertEquals("0.2.0-rc1", newest(list, v("0.1.0-rc6"))?.name)
     }
 
     @Test fun betasFollowTheReleaseCandidatesThenTheFinalVersion() {
         val beta10 = release("v1.0.0-beta10")
         val beta9 = release("v1.0.0-beta9")
-        assertEquals("1.0.0-beta10", newerRelease(listOf(beta9, beta10), v("0.1.0-rc35"))?.name)
-        assertEquals("1.0.0-beta10", newerRelease(listOf(beta10, beta9), v("1.0.0-beta9"))?.name)
-        assertEquals("1.0.0", newerRelease(listOf(beta10, release("v1.0.0")), v("1.0.0-beta10"))?.name)
-        assertNull(newerRelease(listOf(release("v1.0.0"), release("v1.1.0-beta1")), v("1.0.0")))
+        assertEquals("1.0.0-beta10", newest(listOf(beta9, beta10), v("0.1.0-rc35"))?.name)
+        assertEquals("1.0.0-beta10", newest(listOf(beta10, beta9), v("1.0.0-beta9"))?.name)
+        assertEquals("1.0.0", newest(listOf(beta10, release("v1.0.0")), v("1.0.0-beta10"))?.name)
+        assertNull(newest(listOf(release("v1.0.0"), release("v1.1.0-beta1")), v("1.0.0")))
     }
 
     @Test fun draftsAndReleasesWithoutApkAreIgnored() {
-        assertNull(newerRelease(listOf(release("v0.1.0-rc8", draft = true), release("v0.1.0-rc7", apk = false)), v("0.1.0-rc6")))
+        assertNull(newest(listOf(release("v0.1.0-rc8", draft = true), release("v0.1.0-rc7", apk = false)), v("0.1.0-rc6")))
+    }
+
+    @Test fun eachSystemGetsItsOwnFile() {
+        val names = listOf("homing-windows.msi", "homing-linux.AppImage", "homing.apk")
+        val full = release("v0.1.0-rc8").copy(assets = names.map { GithubAsset(it, 3, "", "https://example.org/$it") })
+        // La rc9 n'a que l'APK : un ordinateur reste sur la rc8.
+        val list = listOf(release("v0.1.0-rc9"), full)
+        assertEquals("https://example.org/homing-windows.msi", newerRelease(list, v("0.1.0-rc6"), ".msi")?.url)
+        assertEquals("https://example.org/homing-linux.AppImage", newerRelease(list, v("0.1.0-rc6"), ".AppImage")?.url)
+        assertEquals("0.1.0-rc9", newest(list, v("0.1.0-rc6"))?.name)
+        assertNull(newerRelease(list, v("0.1.0-rc6"), ".dmg"))
     }
 
     @Test fun notesKeepOnlyTheTitles() {
@@ -113,7 +127,7 @@ class UpdaterTest {
     }
 
     /** Répond à la place de GitHub : la liste des versions, puis l'APK [bytes]. */
-    private fun updaterServing(installer: ApkInstaller, digest: String, bytes: ByteArray = "apk".toByteArray()): Updater {
+    private fun updaterServing(installer: UpdateInstaller, digest: String, bytes: ByteArray = "apk".toByteArray()): Updater {
         server.enqueue(MockResponse().setBody("""[{"tag_name":"v0.1.0-rc7","prerelease":true,"assets":[{"name":"homing-0.1.0-rc7.apk","size":3,"digest":"$digest","browser_download_url":"https://github.com/a.apk"}]}]"""))
         server.enqueue(MockResponse().setBody(Buffer().write(bytes)))
         val http = OkHttpClient.Builder().addInterceptor { it.proceed(it.request().newBuilder().url(server.url("/")).build()) }.build()

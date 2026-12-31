@@ -68,6 +68,7 @@ fun main() {
     thread(isDaemon = true) { addToLinuxMenu() }
     SingletonImageLoader.setSafe { imageLoader(it, app) }
     application {
+        app.quit = ::exitApplication
         val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize())
         val frame = remember { WindowFrame(state) }
         val back = remember { BackStack() }
