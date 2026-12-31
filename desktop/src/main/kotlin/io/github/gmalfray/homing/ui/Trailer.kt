@@ -129,7 +129,8 @@ private class TrailerPanel(private val page: TrailerBrowser.Page) : JPanel(null)
 
     override fun doLayout() {
         if (shown) page.component.setBounds(0, 0, width, height)
-        else SwingUtilities.getWindowAncestor(this)?.let { page.component.setBounds(it.width, 0, width, fullHeight) }
+        // Un pixel dépasse dans le coin en bas à droite : entièrement cachée, la page ne lancerait pas la vidéo.
+        else page.component.setBounds(width - 1, 0, width, fullHeight)
     }
 }
 
