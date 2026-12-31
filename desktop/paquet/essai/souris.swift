@@ -11,6 +11,8 @@ case "clic":
         envoie(CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left))
     }
 case "molette":
+    // Au milieu de l'écran : la molette agit sous la souris.
+    envoie(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: 540, y: 420), mouseButton: .left))
     for _ in 0..<Int(mots[2])! { envoie(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -10, wheel2: 0, wheel3: 0)) }
 default:
     var drapeaux: CGEventFlags = []

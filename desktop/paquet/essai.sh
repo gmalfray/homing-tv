@@ -19,22 +19,34 @@ capture_windows() {
     echo "::endgroup::"
 }
 
-# Réduit la console de la machine et ferme son message sur la mémoire : ils passeraient devant Homing et recevraient les touches.
+# Fonctions de Windows pour les fenêtres : fermer, ou mettre devant. Windows ne laisse passer devant qu'après une touche, ici Alt.
+fenetres_windows='Add-Type -Name F -Namespace W -MemberDefinition @"
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr x);
+"@
+'
+
+# Réduit la console de la machine et ferme son message sur la mémoire : ils passeraient devant Homing.
 degage_windows() {
-    [ "${RUNNER_OS:-}" != Windows ] || powershell -NoProfile -Command '
+    [ "${RUNNER_OS:-}" != Windows ] || powershell -NoProfile -Command "$fenetres_windows"'
         (New-Object -ComObject Shell.Application).MinimizeAll()
-        Get-Process | Where-Object MainWindowTitle -eq "System Properties" | Stop-Process -Force
-        $w = New-Object -ComObject WScript.Shell
-        if ($w.AppActivate("System Properties")) { Start-Sleep -Milliseconds 300; $w.SendKeys("{ENTER}") }'
+        $h = [W.F]::FindWindow([NullString]::Value, "System Properties")
+        if ($h -ne [IntPtr]::Zero) { [void][W.F]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }'
 }
 
+# touches_windows <titre exact de la fenêtre> <touches>
 touches_windows() {
-    powershell -NoProfile -Command '
+    powershell -NoProfile -Command "$fenetres_windows"'
         Add-Type -AssemblyName System.Windows.Forms
-        $w = New-Object -ComObject WScript.Shell
-        [void]$w.AppActivate("Homing")
+        $h = [W.F]::FindWindow([NullString]::Value, "'"$1"'")
+        if ($h -eq [IntPtr]::Zero) { "Fenêtre introuvable : '"$1"'" }
+        [W.F]::keybd_event(0x12, 0, 0, [IntPtr]::Zero)
+        [void][W.F]::SetForegroundWindow($h)
+        [W.F]::keybd_event(0x12, 0, 2, [IntPtr]::Zero)
         Start-Sleep -Milliseconds 500
-        [System.Windows.Forms.SendKeys]::SendWait("'"$1"'")'
+        [System.Windows.Forms.SendKeys]::SendWait("'"$2"'")'
 }
 # Sans tube : avec pipefail, une commande absente ferait échouer la recherche.
 chromium_tourne() {
@@ -70,10 +82,10 @@ case "$(uname -s)" in
 esac
 
 if [ "${RUNNER_OS:-}" = Windows ]; then
-    touches_windows '{F11}'
+    touches_windows Homing '{F11}'
     sleep 3
     capture_windows plein-ecran
-    touches_windows '{F11}'
+    touches_windows Homing '{F11}'
     sleep 3
     capture_windows plein-ecran-retour
 fi
@@ -105,6 +117,15 @@ if [ "$(uname -s)" != Darwin ]; then
     sleep 3
 fi
 
+# TEMPORAIRE : deux versions numérotées comme les vraies, pour essayer la mise à jour dans une machine Windows.
+if [ "${RUNNER_OS:-}" = Windows ] && [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
+    ls -l paquet
+    for v in 91 92; do
+        HOMING_VERSION_NAME=1.0.0-beta$v ./gradlew -q :desktop:packageMsi || exit 1
+        cp desktop/build/compose/binaries/main/msi/*.msi "capture/homing-1.0.0-beta$v.msi"
+    done
+fi
+
 # Installateur Windows : accepte la licence, installe, et garde une capture de chaque écran.
 if [ "${RUNNER_OS:-}" = Windows ]; then
     degage_windows
@@ -116,8 +137,8 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
         echo "L'installateur ne s'est pas ouvert, voir la capture." >&2
         exit 1
     fi
-    touches_windows '%a'
-    touches_windows '{ENTER}'
+    touches_windows 'Installation de Homing' '%a'
+    touches_windows 'Installation de Homing' '{ENTER}'
     sleep 1
     capture_windows installateur-2-en-cours
     for _ in $(seq 30); do
@@ -130,7 +151,7 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
         echo "L'installateur n'a rien installé, voir les captures." >&2
         exit 1
     fi
-    touches_windows '{ENTER}'
+    touches_windows 'Installation de Homing' '{ENTER}'
 
     # Mise à jour comme depuis l'app : même script, version suivante, dossier avec espace et accents.
     GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER + 1)) ./gradlew :desktop:packageMsi || exit 1
@@ -161,14 +182,6 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
     capture_windows mise-a-jour
     echo "Après la mise à jour : $etat (voulu : $voulue True)"
     [ "$etat" = "$voulue True" ] || exit 1
-fi
-
-# TEMPORAIRE : deux versions numérotées comme les vraies, pour essayer la mise à jour dans une machine Windows.
-if [ "${RUNNER_OS:-}" = Windows ] && [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
-    for v in 91 92; do
-        HOMING_VERSION_NAME=1.0.0-beta$v ./gradlew -q :desktop:packageMsi || exit 1
-        cp desktop/build/compose/binaries/main/msi/*.msi "capture/homing-1.0.0-beta$v.msi"
-    done
 fi
 
 if [ "$(uname -s)" = Darwin ]; then desktop/paquet/essai-mac.sh; fi
