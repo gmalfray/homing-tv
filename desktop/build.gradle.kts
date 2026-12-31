@@ -1,5 +1,9 @@
+import java.net.URI
+import java.nio.file.FileSystems
+import java.nio.file.Files
 import java.util.Properties
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
@@ -94,6 +98,18 @@ dependencies {
 // La CI lance `assembleDebug` : elle vérifie ainsi que le code commun se compile toujours sans Android.
 tasks.register("assembleDebug") { dependsOn("classes") }
 
+/**
+ * Windows ne remplace une version que si son numéro change, et ignore « -beta5 » : 1.0.0-beta5 devient 1.0.5, 1.0.0 devient
+ * 1.0.999. Un essai prend le numéro du lancement de GitHub.
+ */
+fun windowsVersion(label: String): String {
+    val version = Regex("""(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)(\d+))?""").matchEntire(label)
+    if (version == null || label.startsWith("0.")) return "0.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "1"}"
+    val (major, minor, patch, stage, number) = version.destructured
+    val step = when (stage) { "beta" -> number.toInt(); "rc" -> 500 + number.toInt(); else -> 999 }
+    return "$major.$minor.${patch.toInt() * 1000 + step}"
+}
+
 compose.desktop.application {
     mainClass = "io.github.gmalfray.homing.MainKt"
     nativeDistributions {
@@ -110,6 +126,7 @@ compose.desktop.application {
         licenseFile.set(rootProject.file("LICENSE"))
         linux { iconFile.set(project.file("paquet/homing.png")) }
         windows {
+            packageVersion = windowsVersion(versionLabel)
             iconFile.set(project.file("paquet/homing.ico"))
             // Installé pour cet utilisateur, sans mot de passe d'administrateur.
             perUserInstall = true
@@ -124,4 +141,57 @@ compose.desktop.application {
             bundleID = "io.github.gmalfray.homing"
         }
     }
+}
+
+// Installateur Windows aux couleurs de Homing et en français. Compose n'ouvre pas ces réglages de jpackage : la tâche garde
+// son nom, ses préparatifs et son dossier de sortie, seul l'appel à jpackage change.
+tasks.withType<AbstractJPackageTask>().matching { it.name == "packageMsi" }.configureEach {
+    dependsOn("createDistributable")
+    val look = project.file("paquet/windows")
+    val licence = rootProject.file("LICENSE")
+    val appImage = layout.buildDirectory.dir("compose/binaries/main/app/Homing")
+    val resources = layout.buildDirectory.dir("paquet-windows")
+    inputs.dir(look)
+    inputs.dir(appImage)
+    actions = emptyList()
+    doLast {
+        val folder = resources.get().asFile.apply { deleteRecursively(); mkdirs() }
+        look.listFiles { f -> f.extension in setOf("wxl", "wxi") }!!.forEach { it.copyTo(folder.resolve(it.name)) }
+        folder.resolve("main.wxs").writeText(brandedInstaller(look))
+
+        val out = destinationDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val windows = compose.desktop.application.nativeDistributions.windows
+        val command = listOf(
+            File(javaHome.get(), "bin/jpackage").path, "--type", "msi", "--app-image", appImage.get().asFile.path, "--dest", out.path,
+            "--name", "Homing", "--app-version", windows.packageVersion!!, "--vendor", "gmalfray", "--description", "Tes films et séries Plex",
+            "--license-file", licence.path, "--resource-dir", folder.path,
+            "--win-per-user-install", "--win-menu", "--win-menu-group", "Homing", "--win-shortcut", "--win-upgrade-uuid", windows.upgradeUuid!!,
+            "--verbose",
+        )
+        val process = ProcessBuilder(command).redirectErrorStream(true)
+        process.environment().let { env ->
+            val path = env.keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
+            env[path] = wixToolsetDir.get().asFile.path + File.pathSeparator + env[path].orEmpty()
+        }
+        val running = process.start()
+        val log = running.inputStream.bufferedReader().readText()
+        if (running.waitFor() != 0) throw GradleException("jpackage a échoué :\n$log")
+        logger.info(log)
+    }
+}
+
+/** Modèle d'installateur du Java qui compile, avec les images de Homing et les étapes écrites dans la langue choisie. */
+fun brandedInstaller(look: File): String {
+    val model = Files.readString(FileSystems.getFileSystem(URI("jrt:/")).getPath("modules/jdk.jpackage/jdk/jpackage/internal/resources/main.wxs"))
+    val place = """<UIRef Id="JpUI"/>"""
+    check(place in model) { "Le modèle d'installateur de Java a changé : revoir brandedInstaller()." }
+    return model.replace(
+        place,
+        """
+        <WixVariable Id="WixUIBannerBmp" Value="${look.resolve("bandeau.bmp").path}"/>
+        <WixVariable Id="WixUIDialogBmp" Value="${look.resolve("fond.bmp").path}"/>
+        <UIRef Id="WixUI_ErrorProgressText"/>
+        $place
+        """.trimIndent(),
+    )
 }
