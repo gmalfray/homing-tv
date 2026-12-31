@@ -47,8 +47,8 @@ cartes paysage, avec l'année et un repère « dans ta bibliothèque » ou « à
 
 ## Bandes-annonces
 
-Quand on s'arrête sur un titre, sa bande-annonce démarre à la place de l'image, en haut à droite, sans le son. Seules les
-bandes-annonces en français sont jouées. S'il n'existe encore qu'un teaser, c'est lui qui passe. Elle s'arrête dès qu'on ouvre un menu ou un panneau.
+Quand on s'arrête sur un titre, sa bande-annonce démarre à la place de l'image, en haut à droite, sans le son. Elle est
+en français si une version nette existe, sinon en anglais. S'il n'existe encore qu'un teaser, c'est lui qui passe. Elle s'arrête dès qu'on ouvre un menu ou un panneau.
 
 Sur « En ce moment à la TV », c'est le direct de la chaîne qui démarre, par le service
 [Multiposte](https://assistance.free.fr/articles/utiliser-le-service-multiposte-99) de Free : France 2, France 3,
@@ -60,7 +60,7 @@ film ou de la série en cours, quand elle existe, sinon l'image du programme. Un
 - **Délai et son** : *Réglages de Homing > Accueil* propose un départ après 0,5, 1, 2,5, 5 ou
   10 secondes, avec ou sans le son.
 - **Enchaînement** : à la fin d'une bande-annonce, la sélection passe au titre suivant et fait le tour de la
-  rangée. Un titre sans bande-annonce en français garde son image 5 secondes ; une saison ou un épisode joue celle
+  rangée. Un titre sans bande-annonce garde son image 5 secondes ; une saison ou un épisode joue celle
   de sa série. Elle s'arrête de retour au titre de départ, ou après une
   demi-heure sans toucher la télécommande. Un appui reprend la main à tout moment. *Réglages de Homing > Accueil*
   permet de le couper : la bande-annonce passe alors une ou plusieurs fois sur le même titre.

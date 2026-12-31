@@ -21,7 +21,7 @@ val LocalTrailerPlayer = staticCompositionLocalOf<(String) -> Unit> { {} }
 private enum class TrailerState { Idle, Resolving, None, Failed }
 
 /**
- * Bouton « Bande-annonce » autonome : il cherche une bande-annonce en français sur TMDb
+ * Bouton « Bande-annonce » autonome : il cherche une bande-annonce, en français de préférence,
  * et la joue dans le lecteur intégré de Homing. Son libellé dit ce qui se passe, et si ce n'est qu'un teaser :
  * la recherche part donc dès l'affichage de la fiche (réponse gardée en mémoire, l'appui ne la refait pas).
  * Sans rien à lire, il reste là, grisé : le retirer ferait perdre la sélection, souvent posée dessus à l'ouverture.

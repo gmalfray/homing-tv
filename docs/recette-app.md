@@ -101,7 +101,7 @@ les bibliothèques et Ma liste, volet « À venir » de Nouveautés pour les sor
    - Boutons : « Bande-annonce », « Ma liste », et « Dans ta biblio » si le titre est en bibliothèque.
 4. Bouton « Bande-annonce ».
    - Attendu : la bande-annonce YouTube s'ouvre dans le lecteur WebView, sans planter, et elle est en
-     français. Sans version française sur TMDb ni sur YouTube, le bouton est grisé et affiche « Pas de bande-annonce ». Revenir en arrière.
+     français, ou en anglais faute de version française nette. Sans aucune des deux, le bouton est grisé et affiche « Pas de bande-annonce ». Revenir en arrière.
 5. Section casting : dérouler, ouvrir un acteur.
    - Attendu : fiche acteur, portrait et nom **sous l'horloge** (pas masqués par la barre d'état),
      filmographie en dessous.
