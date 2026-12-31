@@ -131,7 +131,7 @@ sleep 2
 export JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=$travail/confiance.jks -Djavax.net.ssl.trustStorePassword=essaiessai"
 ouvre 12-mise-a-jour-prete
 sleep 20
-clic 975 57
+clic 995 60
 sleep 3
 souris molette 60
 sleep 3

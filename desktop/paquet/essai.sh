@@ -19,9 +19,13 @@ capture_windows() {
     echo "::endgroup::"
 }
 
-# Réduit la console de la machine, qui sinon passe devant Homing et reçoit les touches.
+# Réduit la console de la machine et ferme son message sur la mémoire : ils passeraient devant Homing et recevraient les touches.
 degage_windows() {
-    [ "${RUNNER_OS:-}" != Windows ] || powershell -NoProfile -Command '(New-Object -ComObject Shell.Application).MinimizeAll()'
+    [ "${RUNNER_OS:-}" != Windows ] || powershell -NoProfile -Command '
+        (New-Object -ComObject Shell.Application).MinimizeAll()
+        Get-Process | Where-Object MainWindowTitle -eq "System Properties" | Stop-Process -Force
+        $w = New-Object -ComObject WScript.Shell
+        if ($w.AppActivate("System Properties")) { Start-Sleep -Milliseconds 300; $w.SendKeys("{ENTER}") }'
 }
 
 touches_windows() {
