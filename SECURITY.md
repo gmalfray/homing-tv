@@ -20,7 +20,8 @@ Le service en ligne des téléchargements auto est concerné aussi. Son modèle 
 - La page de réglages n'est servie que pendant que l'écran Réglages, ou l'étape Téléchargements de l'assistant, est ouvert, et demande le code
   d'appairage à six chiffres.
 - Les jetons, mots de passe, clés d'API et l'adresse de Deluge sont chiffrés (AES-GCM, clé gardée
-  dans le Keystore Android) avant d'être écrits dans le stockage privé de l'application.
+  dans le Keystore Android) avant d'être écrits dans le stockage privé de l'application. Sur ordinateur, la clé est un fichier
+  à part, dans ton dossier d'utilisateur : un autre programme lancé par toi pourrait le lire.
 - Le téléchargement auto passe par un service en ligne, celui de Homing par défaut. Pour s'y connecter, l'app lui
   envoie le jeton du compte Plex, qu'il vérifie auprès de Plex sans le garder. Il conserve l'identifiant du
   compte et les titres en téléchargement auto. Les autres comptes du même serveur Plex peuvent les voir, sauf si tu

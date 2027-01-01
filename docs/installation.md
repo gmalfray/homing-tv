@@ -1,9 +1,9 @@
 # Installer Homing
 
-Homing est livré en **un seul APK**. Le même fichier contient l'application (à ouvrir comme
-n'importe quelle appli) et le launcher (l'écran d'accueil de l'appareil). Installer l'APK une fois
-met les deux à disposition. Pour faire de Homing l'écran d'accueil, voir
-[Mettre Homing en écran d'accueil](launcher-freebox.md).
+Sur Android, Homing est livré en **un seul APK** ; sur ordinateur, [un fichier par système](#sur-un-ordinateur). L'APK
+contient l'application (à ouvrir comme n'importe quelle appli) et le launcher (l'écran d'accueil de l'appareil).
+Installer l'APK une fois met les deux à disposition. Pour faire de Homing l'écran d'accueil, voir [Mettre Homing en
+écran d'accueil](launcher-freebox.md).
 
 ## Récupérer l'APK
 
@@ -26,8 +26,8 @@ met les deux à disposition. Pour faire de Homing l'écran d'accueil, voir
 
 ### Sur un ordinateur
 
-L'interface est celle du téléphone, à la souris et au clavier. `F11` met en plein écran (`ctrl cmd F`
-sur Mac), `Échap` revient en arrière.
+L'interface est celle du téléphone, à la souris et au clavier :
+[les raccourcis et ce qui change](app.md#sur-ordinateur). Les trois fichiers sont joints à chaque version depuis la bêta 7.
 
 - **Windows** 10 ou 11 : ouvrir
   [homing-windows.msi](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-windows.msi). Le fichier n'a
@@ -37,14 +37,17 @@ sur Mac), `Échap` revient en arrière.
   - Windows bloque l'ouverture : *Informations complémentaires*, puis *Exécuter quand même*.
 - **Linux** (Ubuntu 24.04 ou équivalent plus récent) : télécharger
   [homing-linux.AppImage](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-linux.AppImage), le rendre
-  exécutable dans ses propriétés, puis l'ouvrir. Homing s'ajoute alors au menu des applications.
+  exécutable dans ses propriétés, puis l'ouvrir. Homing s'ajoute alors au menu des applications. Le ranger dans un dossier où
+  tu peux écrire, sinon il ne pourra pas se mettre à jour.
 - **Mac** (puce Apple) : ouvrir
   [homing-mac.dmg](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-mac.dmg) et glisser Homing dans
   Applications. Au premier lancement, macOS le bloque : l'autoriser dans *Réglages Système > Confidentialité et sécurité*.
-  Cette version se fabrique et s'ouvre, mais n'a jamais été essayée sur un vrai Mac.
+  macOS demande aussi l'accès au réseau local, pour joindre un serveur Plex à la maison. Cette version n'a été essayée que sur
+  les Mac de GitHub, sans carte graphique : tout s'y ouvre, mais l'image, le son et la fluidité des vidéos restent à vérifier.
 
-Les paquets Windows et Linux contiennent Chromium, pour lire les bandes-annonces dans Homing : ils pèsent environ 270 Mo. Sur
-Mac, elles s'ouvrent dans le navigateur. Le lecteur vidéo est mpv, par
+Les paquets Windows et Linux contiennent Chromium, pour lire les bandes-annonces dans Homing : ils pèsent environ 300 Mo. Sous
+Windows, la première bande-annonce met une trentaine de secondes à venir, les suivantes quelques secondes. Sur Mac, elles
+s'ouvrent dans le navigateur, et le fichier pèse 140 Mo. Le lecteur vidéo est mpv, par
 [MediaMP](https://github.com/open-ani/mediamp) ; dans le paquet Linux, il est sous licence GPL 3.
 
 ### Sur une télé ou une box, sans ordinateur
@@ -145,10 +148,11 @@ de confirmer. La première fois, il faut aussi autoriser Homing à installer des
 - L'APK est contrôlé avant l'installation : empreinte publiée par GitHub, nom de l'app, version, signature.
 - Une version de test (`-beta` ou `-rc`) n'est proposée qu'à un appareil qui en utilise déjà une.
 - Une copie signée avec une clé d'essai (build de debug) ne peut pas se mettre à jour ainsi : passer par `adb`.
-- L'interrupteur *Préparer les mises à jour automatiquement* coupe la recherche et le téléchargement de fond.
+- L'interrupteur *Préparer les mises à jour* coupe la recherche et le téléchargement de fond.
 
-Sur ordinateur, tout se passe aussi dans *Réglages > Application* : Homing se ferme, se remplace et se rouvre. Sur Mac,
-l'image disque s'ouvre et Homing se glisse à la main dans Applications.
+Sur ordinateur, Homing cherche à chaque ouverture, puis annonce en bas de la fenêtre que la nouvelle version est prête. Dans
+*Réglages > Application*, **Installer** le ferme, le remplace et le rouvre. Sur Mac, l'image disque s'ouvre et Homing se
+glisse à la main dans Applications. Les réglages sont conservés.
 
 ### Depuis un ordinateur ou un fichier
 

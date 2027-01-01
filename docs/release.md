@@ -17,7 +17,7 @@ distribuable.
 ## Le code commun et la version ordinateur
 
 `commun/` contient le code sans Android : Plex, indexeur, Deluge, TMDb, réglages, téléchargements automatiques. Il est
-compilé deux fois, dans l'app (`:app`) et dans `:desktop`, la future version pour Windows, Linux et macOS. Un fichier de
+compilé deux fois, dans l'app (`:app`) et dans `:desktop`, la version pour Windows, Linux et macOS. Un fichier de
 `commun/` ne doit rien importer d'Android : la CI le vérifie, car `assembleDebug` compile aussi `:desktop`.
 
 ```bash
@@ -57,13 +57,15 @@ chemin et les mots de passe. La build release le lit automatiquement :
 
 ## La CI (GitHub Actions)
 
-Trois workflows, dans `.github/workflows/` :
+Quatre workflows, dans `.github/workflows/` :
 
 - **`ci.yml`** : à chaque push sur `main` et sur chaque pull request, build debug et tests. Il
   compile du code extérieur non relu : il ne reçoit **aucun secret**. L'APK de debug n'est gardé qu'au
   lancement à la main, pendant un jour.
 - **`codeql.yml`** : recherche de failles dans le code, à chaque pull request et chaque lundi. Actif
   seulement si le dépôt est public. Les alertes sont dans *Security > Code scanning*.
+- **`ordinateur.yml`** : quand `desktop/` change dans une pull request, fabrique les paquets sur Linux, Windows et macOS, les
+  lance et garde des captures d'écran (`desktop/paquet/essai.sh`). Lancé à la main, il garde aussi les paquets 7 jours.
 - **`release.yml`** : sur un **tag `vX.Y.Z`** (ou lancement manuel), build release **signée**, puis
   création d'une **Release GitHub** avec l'APK `homing-X.Y.Z.apk` attaché, et le même
   fichier sous le nom fixe `homing.apk`, que vise l'adresse d'installation depuis la télé. Il y joint ensuite les paquets
