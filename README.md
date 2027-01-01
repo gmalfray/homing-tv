@@ -6,8 +6,8 @@
 
 > **Homing, votre télé retrouve le chemin de la maison.**
 
-Homing lit ta bibliothèque Plex sur une télé Android TV et peut remplacer l'écran d'accueil de la box. Quand un film ou une
-série manque, il peut aussi le télécharger sur ta seedbox.
+Homing lit ta bibliothèque Plex sur une télé Android TV, un téléphone ou un ordinateur, et peut remplacer l'écran d'accueil de
+la box. Quand un film ou une série manque, il peut aussi le télécharger sur ta seedbox.
 
 J'ai créé Homing pour mes besoins personnels, et je le partage au cas où il serait utile à d'autres.
 
@@ -15,8 +15,8 @@ J'ai créé Homing pour mes besoins personnels, et je le partage au cas où il s
 
 ## Ce qu'il te faut
 
-- **Obligatoire** : un appareil sous Android 8 ou plus récent, ou un ordinateur, et un compte Plex qui a accès à un serveur, le tien ou celui d'un
-  proche.
+- **Obligatoire** : un appareil sous Android 8 ou plus récent, ou un ordinateur, et un compte Plex qui a accès à un serveur,
+  le tien ou celui d'un proche.
 - **Pour télécharger** : un compte sur l'indexeur C411, le seul pris en charge, et un serveur Deluge. Sans eux, tu regardes
   ta bibliothèque, mais rien ne se télécharge. L'écran Nouveautés, lui, demande C411.
 
@@ -62,8 +62,9 @@ La touche Accueil de la télécommande ouvre alors Homing. Tu peux changer d'avi
 
 Télécharge Homing pour [Windows](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-windows.msi),
 [Linux](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-linux.AppImage) ou
-[Mac](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-mac.dmg) (jamais essayé sur un vrai Mac), puis
-ouvre-le : [les étapes et les avertissements à passer](docs/installation.md#sur-un-ordinateur).
+[Mac](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-mac.dmg) (pas encore essayé hors des
+machines de GitHub), puis ouvre-le. Windows et macOS affichent un avertissement la première fois :
+[comment le passer](docs/installation.md#sur-un-ordinateur).
 
 ### Un souci ?
 
@@ -78,6 +79,7 @@ ordinateur ou une clé USB, voir [Installer Homing](docs/installation.md).
 - **Découverte** : dernières sorties, sorties à venir, recherche au clavier ou à la voix.
 - **Téléchargement** : un appui envoie la meilleure version à Deluge, et les nouveaux épisodes arrivent tout seuls.
 - **Téléphone** : la même bibliothèque au doigt, la diffusion vers une télé et les commandes sur l'écran verrouillé.
+- **Ordinateur** : les écrans du téléphone à la souris et au clavier, sous Windows, Linux et macOS.
 
 <table>
   <tr>
@@ -103,8 +105,8 @@ ordinateur ou une clé USB, voir [Installer Homing](docs/installation.md).
 ## État du projet
 
 Homing est en bêta de la 1.0. Il tourne tous les jours sur une Freebox Player POP et un téléphone. Sur d'autres appareils, la
-lecture et la navigation à la télécommande restent à vérifier : [dis-moi](../../issues/new/choose) si quelque chose ne marche
-pas.
+lecture et la navigation à la télécommande restent à vérifier. La version ordinateur est toute récente :
+[dis-moi](../../issues/new/choose) si quelque chose ne marche pas.
 
 La 1.0 sortira après un mois sans plantage ni défaut gênant. La suite (d'autres langues, d'autres opérateurs, Radarr et Sonarr,
 Jellyfin) est dans la [feuille de route](../../milestones) : un 👍 ou un commentaire aide à choisir.

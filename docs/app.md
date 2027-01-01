@@ -3,7 +3,8 @@
 Homing présente une bibliothèque Plex hébergée sur une seedbox, et va plus loin que la bibliothèque :
 quand un titre n'y est pas, l'app interroge un indexeur et propose de lancer le téléchargement sur la
 seedbox. Les mêmes écrans servent à la télécommande sur la télé et au doigt sur le téléphone ou la tablette,
-qui gardent leur interface tactile à l'horizontale.
+qui gardent leur interface tactile à l'horizontale. L'ordinateur reprend celle du téléphone :
+voir [Sur ordinateur](#sur-ordinateur).
 
 ## Accueil
 
@@ -23,8 +24,9 @@ lecture sur un autre appareil.
 ## Nouveautés
 
 Films et séries arrivés récemment sur l'indexeur, les derniers d'abord, avec un filtre **Aujourd'hui / 7 jours** et un
-filtre par année. Il faut donc avoir renseigné l'indexeur. Affiches et notes viennent de TMDb. Chaque fiche donne le synopsis, la note, la bande-annonce, et un bouton pour chercher le
-titre sur l'indexeur. Un repère signale ce qui est déjà dans la bibliothèque.
+filtre par année. Il faut donc avoir renseigné l'indexeur. Affiches et notes viennent de TMDb. Chaque fiche donne le
+synopsis, la note, la bande-annonce (en français si une version nette existe, sinon en anglais), et un bouton pour chercher
+le titre sur l'indexeur. Un repère signale ce qui est déjà dans la bibliothèque.
 
 ![Onglet Nouveautés](img/app/nouveautes.png)
 
@@ -125,6 +127,7 @@ ordre.
 - **Voix plus claires** et **Mode nuit** : dans le menu « Audio et sous-titres » du lecteur, retenus d'une vidéo à l'autre.
   Le premier fait ressortir les dialogues, le second baisse les passages forts et remonte les voix basses. Homing décode alors
   le son lui-même : un son 5.1 peut sortir en stéréo, et un format que l'appareil ne sait pas décoder reste inchangé.
+- **Titre** : le lecteur montre le logo du film ou de la série quand il en existe un, sinon son nom.
 - **Infos de lecture** : le bouton « i » du lecteur affiche dans un coin la qualité de l'image, le son, le débit, et si
   Plex envoie le fichier tel quel ou le convertit. Le même bouton, ou Retour, les cache.
 - **Épisode au hasard** : sur la fiche d'une série, ce bouton lance un épisode pris au hasard, puis d'autres à sa suite, sans
@@ -214,6 +217,34 @@ La page « État du serveur » permet de jeter un œil à Plex sans y toucher : 
 réglages du serveur. Avec Plex Pass, tu as aussi le processeur et la mémoire.
 
 ![Réglages](screenshots/reglages.jpg)
+
+## Sur ordinateur
+
+Sous Windows, Linux et macOS, Homing reprend les écrans du téléphone, avec un menu à gauche quand la fenêtre est large.
+[L'installer](installation.md#sur-un-ordinateur).
+
+| Touche ou geste | Effet |
+|-----------------|-------|
+| `F11` (`ctrl cmd F` sur Mac) | plein écran, et retour |
+| `Échap` | quitte le plein écran, puis revient en arrière |
+| `Ctrl F` (`cmd F` sur Mac) | recherche |
+| Clic sur la vidéo, `Espace` ou `K` | pause et reprise |
+| Double clic, `F` ou `Entrée` | plein écran de la vidéo |
+| Gauche et Droite | 10 secondes en arrière ou en avant |
+| Haut et Bas, ou la molette | volume |
+| `N` | épisode suivant |
+| `I` | infos de lecture |
+| Début (↖) | retour au début |
+
+La reprise, les langues, les sous-titres et leur apparence, les génériques et l'enchaînement des épisodes suivent les mêmes
+règles que sur Android. Ce qui n'y est pas :
+
+- la diffusion vers une télé, la recherche vocale et les commandes d'une télé ;
+- dans le lecteur, les miniatures pendant l'avance, « Voix plus claires », « Mode nuit », « Marquer le générique » et le
+  cache de lecture.
+
+Un ordinateur ne lance les téléchargements auto que si tu le choisis dans *Réglages > Téléchargements*. Il ne cherche alors
+les nouveautés qu'à l'ouverture de Homing : un appareil toujours allumé convient mieux.
 
 ## Décors de fête
 

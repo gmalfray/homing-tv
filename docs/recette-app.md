@@ -274,7 +274,7 @@ marche aussi pour la plupart des cibles, et le DPAD se simule avec `input keyeve
       ou quand on quitte l'accueil. Sur TF1 ou M6, bande-annonce si un film ou une série passe, sinon image fixe.
     - Réglages > Accueil : changer le délai. L'aperçu suivant démarre après ce délai.
     - Fin d'une bande-annonce : la sélection passe au titre suivant, et du dernier au premier. Un titre sans
-      bande-annonce est sauté. Un appui sur la télécommande pendant la pause annule le passage. Rien ne bouge
+      bande-annonce garde son image 5 secondes. Un appui sur la télécommande pendant la pause annule le passage. Rien ne bouge
       quand la sélection est dans la barre du haut.
     - Réglages > Accueil : couper « Enchaîner les titres de la rangée ». « Nombre de passages de suite » apparaît.
     - « Réinitialiser l'accueil » demande confirmation, focus sur « Annuler ». Remettre les réglages de départ.
