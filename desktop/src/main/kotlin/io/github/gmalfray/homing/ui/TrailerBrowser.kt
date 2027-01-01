@@ -23,6 +23,7 @@ import org.cef.browser.CefFrame
 import org.cef.callback.CefCallback
 import org.cef.callback.CefCommandLine
 import org.cef.handler.CefAppHandlerAdapter
+import org.cef.handler.CefDisplayHandlerAdapter
 import org.cef.handler.CefFocusHandler
 import org.cef.handler.CefFocusHandlerAdapter
 import org.cef.handler.CefKeyboardHandler.CefKeyEvent
@@ -91,9 +92,9 @@ internal object TrailerBrowser {
 
     /**
      * Page de la bande-annonce, après [prepare] ; null si Chromium ne démarre pas. [onKey] reçoit Échap et F11, que la page garderait.
-     * [window] : fenêtre de Homing sous Windows.
+     * [onBlurry] reçoit une vidéo floue et doit répondre par [Page.replace]. [window] : fenêtre de Homing sous Windows.
      */
-    fun open(videoKey: String, window: Long?, onKey: (Int) -> Unit): Page? = try {
+    fun open(videoKey: String, window: Long?, onKey: (Int) -> Unit, onBlurry: (Page, String) -> Unit): Page? = try {
         var page: Page? = null
         val keys = window?.let {
             WindowsKeys { key -> SwingUtilities.invokeLater { if (key == KeyEvent.VK_SPACE) page?.playOrPause() else onKey(key) } }
@@ -110,6 +111,11 @@ internal object TrailerBrowser {
         // Le clavier reste à Homing : sous Linux, la page le prendrait sans jamais recevoir les touches.
         client.addFocusHandler(object : CefFocusHandlerAdapter() {
             override fun onSetFocus(browser: CefBrowser, source: CefFocusHandler.FocusSource) = true
+        })
+        client.addDisplayHandler(object : CefDisplayHandlerAdapter() {
+            override fun onTitleChange(browser: CefBrowser, title: String) {
+                if (title.startsWith("blurry:")) SwingUtilities.invokeLater { page?.let { onBlurry(it, title.removePrefix("blurry:")) } }
+            }
         })
         // Un lien vers YouTube s'ouvre dans le vrai navigateur, où l'on a ses comptes et ses habitudes.
         client.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
@@ -144,6 +150,10 @@ internal object TrailerBrowser {
         init { component.background = Color.BLACK }
 
         fun playOrPause() = browser.executeJavaScript(PLAY_OR_PAUSE, ORIGIN, 0)
+
+        /** Réponse à une vidéo floue : joue [key] à la place, ou garde l'actuelle. */
+        fun replace(key: String?) =
+            browser.executeJavaScript(if (key == null) "keepTrailer();" else "playInstead('$key');", ORIGIN, 0)
 
         fun close() {
             keys?.close()

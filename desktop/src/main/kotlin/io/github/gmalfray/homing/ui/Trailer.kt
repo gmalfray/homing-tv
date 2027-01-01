@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,17 +36,21 @@ import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent
 import javax.swing.JPanel
+import kotlinx.coroutines.launch
 
 /** Bande-annonce dans Homing, ou dans le navigateur si Chromium n'est pas livré avec ce paquet. */
 @Composable
-fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit) {
+fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit, onBlurry: suspend (String) -> String? = { null }) {
     val frame = LocalFullscreen.current
     val onKey = { key: Int -> if (key == KeyEvent.VK_F11 || frame.full) frame.toggle() else onBack() }
     val browser = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
     var opened by remember(videoKey) { mutableStateOf<TrailerBrowser.Page?>(null) }
     LaunchedEffect(videoKey) {
         if (TrailerBrowser.available) TrailerBrowser.prepare()
-        if (TrailerBrowser.available) opened = TrailerBrowser.open(videoKey, frame.windowsHandle, onKey)
+        if (TrailerBrowser.available) opened = TrailerBrowser.open(videoKey, frame.windowsHandle, onKey) { page, blurry ->
+            scope.launch { page.replace(runCatching { onBlurry(blurry) }.reported("Bande-annonce floue").getOrNull()) }
+        }
         if (opened == null) {
             runCatching { browser.openUri("https://www.youtube.com/watch?v=$videoKey") }.reported("Bande-annonce · navigateur")
             onBack()

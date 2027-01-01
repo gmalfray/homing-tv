@@ -2,6 +2,7 @@ package io.github.gmalfray.homing
 
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.tmdb.Trailer
+import io.github.gmalfray.homing.data.tmdb.BlurryTrailers
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TitleLogo
 import io.github.gmalfray.homing.data.tmdb.TmdbClient
@@ -287,8 +288,8 @@ class TmdbClientTest {
 
     @Test
     fun `a choix egal, la bande-annonce la plus nette est preferee, sans courir apres la 4K`() = runTest {
-        fun video(key: String, size: Int, official: Boolean, type: String = "Trailer", name: String = "") =
-            """{"key":"$key","name":"$name","site":"YouTube","type":"$type","official":$official,"iso_639_1":"fr","size":$size}"""
+        fun video(key: String, size: Int, official: Boolean, type: String = "Trailer") =
+            """{"key":"$key","site":"YouTube","type":"$type","official":$official,"iso_639_1":"fr","size":$size}"""
         suspend fun picked(vararg videos: String) = MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"results":[${videos.joinToString(",")}]}"""))
             client(server).trailer(MediaKind.MOVIE, 7)?.key
@@ -297,7 +298,30 @@ class TmdbClientTest {
         assertEquals("OFF", picked(video("FAN", 1080, false), video("OFF", 720, true)))
         assertEquals("FHD", picked(video("HD", 720, true), video("FHD", 1080, true), video("UHD", 2160, true)))
         assertEquals("BA", picked(video("TEASER", 1080, true, "Teaser"), video("BA", 480, true)))
-        assertEquals("BA", picked(video("J15", 1080, true, name = "L'ODYSSÉE | Bande-annonce J-15 VF"), video("BA", 1080, true, name = "L'ODYSSÉE | Nouvelle Bande-annonce officielle VF")))
+    }
+
+    @Test
+    fun `une bande-annonce que le lecteur voit floue laisse la place a la suivante, pour de bon`() = runTest {
+        fun video(key: String, language: String = "fr") = """{"key":"$key","site":"YouTube","type":"Trailer","official":true,"iso_639_1":"$language","size":1080}"""
+        val file = java.io.File.createTempFile("blurry", ".txt")
+        MockWebServer().use { server ->
+            serve(server, mapOf("/movie/7/videos" to """{"results":[${video("J15")},${video("VF")},${video("EN", "en")}]}"""))
+            fun client() = TmdbClient(OkHttpClient(), server.url("/").toString().trimEnd('/'), blurry = BlurryTrailers(file)) { AppSettings(tmdbApiKey = "k") }
+            val client = client()
+            assertEquals("J15", client.trailer(MediaKind.MOVIE, 7)?.key)
+            assertEquals("VF", client.insteadOf("J15")?.key)
+            assertEquals("VF", client.trailer(MediaKind.MOVIE, 7)?.key)
+            // Après un redémarrage, plus besoin du lecteur pour le savoir.
+            val later = client()
+            assertEquals("VF", later.trailer(MediaKind.MOVIE, 7)?.key)
+            assertEquals("EN", later.insteadOf("VF")?.key)
+            // Tout est flou : la première VF revient, et on la garde sans rien redemander.
+            assertEquals("J15", later.insteadOf("EN")?.key)
+            val requests = server.requestCount
+            assertNull(later.insteadOf("J15"))
+            assertEquals(requests, server.requestCount)
+        }
+        file.delete()
     }
 
     @Test

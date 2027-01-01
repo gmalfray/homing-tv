@@ -26,7 +26,7 @@
 <script>
   // La page reste ouverte tant que l'accueil est affiche, et son lecteur sert a toutes les bandes-annonces : creer
   // celui de YouTube prend plusieurs secondes sur une box. L'app le pilote par playTrailer et stopTrailer, et lit
-  // la reponse dans le titre de la page : « page-ready », puis « finished:N » ou « stuck:N » pour la lecture N.
+  // la reponse dans le titre de la page : « page-ready », puis « finished:N », « stuck:N » ou « blurry:N » pour la lecture N.
   var videoId = null;
   var playNumber = 0;
   var startMuted = true;
@@ -64,6 +64,29 @@
     player.setOption('captions', 'track', {});
     player.unloadModule('captions');
   }
+
+  // YouTube ne dit la vraie definition qu'au chargement de la video, avant qu'on la montre. Floue, elle reste cachee
+  // et on previent l'app, qui repond par playTrailer avec une autre, ou par keepTrailer s'il n'y a pas mieux.
+  var checked = false;
+  var checking = false;
+  var giveUp = null;
+  function checkSharpness() {
+    if (finished || checked || !player.getAvailableQualityLevels) return;
+    var levels = player.getAvailableQualityLevels() || [];
+    if (!levels.length) return;
+    checked = true;
+    if (levels.some(function (q) { return /^h(d|ighres)/.test(q); })) return;
+    checking = true;
+    giveUp = setTimeout(window.keepTrailer, 8000);
+    document.title = 'blurry:' + playNumber;
+  }
+  function stopChecking() { clearTimeout(giveUp); checking = false; }
+  window.keepTrailer = function () {
+    if (!checking) return;
+    stopChecking();
+    rewinding = true;
+    player.seekTo(0);
+  };
 
   // La lecture (re)part.
   function started() { playingSince = Date.now(); }
@@ -146,7 +169,7 @@
     // lecture peut arriver trop tot et etre ignoree. L'image fixe restait alors devant une video qui tournait.
     if (player.getPlayerState() === YT.PlayerState.PLAYING || moving(time)) {
       if (!playingSince) { started(); }
-      if (Date.now() - playingSince >= REVEAL_AFTER_MS) { show(true); }
+      if (!checking && Date.now() - playingSince >= REVEAL_AFTER_MS) { show(true); }
     }
   }
 
@@ -163,6 +186,7 @@
           if (!finished) { load(); }
           setInterval(watchEnd, 200);
         },
+        onPlaybackQualityChange: checkSharpness,
         onApiChange: function () {
           if ((player.getOptions() || []).indexOf('captions') >= 0) { hideCaptions(); }
         },
@@ -173,7 +197,7 @@
           // Hors lecture (tampon, pause), on le masque de nouveau : sinon l'icone lecture ou le spinner YouTube
           // apparaissent au milieu du heros.
           if (finished) return;
-          if (e.data === YT.PlayerState.PLAYING) { started(); if (held) { player.pauseVideo(); } hideCaptions(); }
+          if (e.data === YT.PlayerState.PLAYING) { checkSharpness(); started(); if (held) { player.pauseVideo(); } hideCaptions(); }
           else if (e.data === YT.PlayerState.BUFFERING || e.data === YT.PlayerState.PAUSED) { playingSince = 0; show(false); }
           // Secours : normalement watchEnd a deja relance ou arrete la lecture.
           if (e.data === YT.PlayerState.ENDED) { rewinding = false; endOfPlay(); }
@@ -199,6 +223,7 @@
     stuckFor = 0;
     markAt = 0;
     held = false;
+    checked = false;
     finished = false;
     // Lecteur pas encore pret : onReady la lancera.
     if (playerReady) { load(); }
@@ -208,6 +233,7 @@
   // change dessous. Le lecteur reste pret pour la suivante.
   window.stopTrailer = function () {
     finished = true;
+    stopChecking();
     playingSince = 0;
     clearInterval(resumeTimer);
     var el = document.getElementById('player');

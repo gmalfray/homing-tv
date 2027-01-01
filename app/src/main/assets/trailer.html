@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: #000; overflow: hidden; }
+  /* Cache la video floue le temps que l'app en cherche une plus nette. */
+  body.checking::after { content: ''; position: fixed; inset: 0; background: #000; }
   iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
 </style>
 </head>
@@ -38,6 +40,39 @@
     player.unloadModule('captions');
   }
 
+  // YouTube ne dit la vraie definition qu'au chargement de la video, juste avant la premiere image. Floue, on previent
+  // l'app par le titre de la page, et elle repond par playInstead ou keepTrailer.
+  var checked = false;
+  var checking = false;
+  var giveUp = null;
+  function checkSharpness() {
+    if (checked || !player.getAvailableQualityLevels) return;
+    var levels = player.getAvailableQualityLevels() || [];
+    if (!levels.length) return;
+    checked = true;
+    if (levels.some(function (q) { return /^h(d|ighres)/.test(q); })) return;
+    checking = true;
+    document.body.classList.add('checking');
+    player.pauseVideo();
+    giveUp = setTimeout(window.keepTrailer, 8000);
+    document.title = 'blurry:' + v;
+  }
+  window.keepTrailer = function () {
+    if (!checking) return;
+    clearTimeout(giveUp);
+    checking = false;
+    document.body.classList.remove('checking');
+    player.playVideo();
+  };
+  window.playInstead = function (id) {
+    clearTimeout(giveUp);
+    checking = false;
+    v = id;
+    checked = false;
+    firstPlayAt = 0;
+    player.loadVideoById(id);
+  };
+
   function onYouTubeIframeAPIReady() {
     player = new YT.Player('player', {
       events: {
@@ -45,8 +80,12 @@
         onApiChange: function () {
           if ((player.getOptions() || []).indexOf('captions') >= 0) { hideCaptions(); }
         },
+        onPlaybackQualityChange: checkSharpness,
         onStateChange: function (e) {
           if (e.data !== YT.PlayerState.PLAYING) return;
+          checkSharpness();
+          if (checking) { player.pauseVideo(); return; }
+          document.body.classList.remove('checking');
           if (!firstPlayAt) { firstPlayAt = Date.now(); }
           hideCaptions();
         }

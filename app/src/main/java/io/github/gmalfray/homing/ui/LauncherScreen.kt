@@ -586,7 +586,7 @@ fun LauncherScreen(homePress: HomePress = HomePress(), navigate: ((String) -> Un
     Box(Modifier.fillMaxSize().background(TvPalette.Background)) {
         // Un panneau s'ouvre par-dessus sans mettre le launcher en pause : on coupe la bande-annonce, dont le son
         // couvrirait la dictée de la recherche ou continuerait derrière les réglages. Elle reprend au même endroit à la fermeture.
-        LauncherBackdrop(displayHero?.backdropUrl, preview, trailerMuted, held = panelOpen, if (settings.previewChain) 1 else settings.previewPlays, warmPlayer, onLongAway = {
+        LauncherBackdrop(displayHero?.backdropUrl, preview, trailerMuted, held = panelOpen, if (settings.previewChain) 1 else settings.previewPlays, warmPlayer, onBlurry = { app.tmdb.insteadOf(it)?.key }, onLongAway = {
             // Au retour seulement, la bande-annonce repart de l'image fixe, une fois la box réveillée.
             preview = null
             warmPlayer = false

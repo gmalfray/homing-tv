@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.gmalfray.homing.ageLabel
+import io.github.gmalfray.homing.data.reported
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.freebox.FbxLiveItem
 import io.github.gmalfray.homing.data.media.musicPlaying
@@ -218,7 +219,8 @@ internal fun HeroSoundButton(
  * sous les mêmes fondus : rien ne bouge au départ de la vidéo.
  * [held] met l'aperçu en attente derrière un panneau ouvert ; une bande-annonce reprend où elle en était.
  * [onFinished] est appelé quand elle est passée [plays] fois (jamais si [plays] vaut 0). Le direct, sans fin,
- * compte [LIVE_PLAY_MS] par passage. [warm] garde un lecteur YouTube prêt entre deux bandes-annonces.
+ * compte [LIVE_PLAY_MS] par passage. [onBlurry] reçoit une bande-annonce que le lecteur a vue floue, avant qu'elle
+ * s'affiche, et rend celle à jouer à la place. [warm] garde un lecteur YouTube prêt entre deux bandes-annonces.
  */
 @Composable
 internal fun LauncherBackdrop(
@@ -229,6 +231,7 @@ internal fun LauncherBackdrop(
     plays: Int = AppSettings.DEFAULT_PREVIEW_PLAYS,
     warm: Boolean = false,
     onLongAway: () -> Unit = {},
+    onBlurry: suspend (String) -> String? = { null },
     onFinished: () -> Unit = {},
 ) {
     val night = TvPalette.Background
@@ -268,7 +271,7 @@ internal fun LauncherBackdrop(
             // Prête pendant qu'un panneau est ouvert, elle attend sa fermeture pour se charger.
             var wanted by remember(preview) { mutableStateOf(!held) }
             LaunchedEffect(preview, held) { if (!held) wanted = true }
-            HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onFinished)
+            HeroTrailerPlayer((preview as? HeroPreview.Trailer)?.key?.takeIf { wanted }, warm, muted, held, plays, onLongAway, onBlurry, onFinished)
             Box(Modifier.fillMaxHeight().fillMaxWidth(HERO_SIDE_PART).veil(HERO_SIDE_FADE))
             Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(HERO_RIGHT_PART).veil(HERO_RIGHT_FADE))
             // En haut, la météo, les boutons et l'heure se lisent aussi sur une image claire.
@@ -347,7 +350,7 @@ private const val LIVE_LEAVE_MS = 250
 @Composable
 private fun HeroTrailerPlayer(
     videoKey: String?, warm: Boolean, muted: Boolean, held: Boolean, plays: Int,
-    onLongAway: () -> Unit, onFinished: () -> Unit,
+    onLongAway: () -> Unit, onBlurry: suspend (String) -> String?, onFinished: () -> Unit,
 ) {
     // Page bloquée ou tuée par Android : on n'en refait une qu'à la bande-annonce suivante.
     var broken by remember { mutableStateOf(false) }
@@ -380,7 +383,7 @@ private fun HeroTrailerPlayer(
     if (away) return
     if (broken || (videoKey == null && !warm)) return
     key(generation) {
-        HeroTrailerWebView(videoKey, muted, held, plays, page, onFinished, onBroken = {
+        HeroTrailerWebView(videoKey, muted, held, plays, page, onBlurry, onFinished, onBroken = {
             broken = true
             if (currentKey != null) onFinished()
         })
@@ -407,6 +410,7 @@ private fun HeroTrailerWebView(
     held: Boolean,
     plays: Int,
     page: Array<WebView?>,
+    onBlurry: suspend (String) -> String?,
     onFinished: () -> Unit,
     onBroken: () -> Unit,
 ) {
@@ -416,6 +420,24 @@ private fun HeroTrailerWebView(
     val playNumber = remember { intArrayOf(0) }
     val currentOnFinished by rememberUpdatedState(onFinished)
     val currentOnBroken by rememberUpdatedState(onBroken)
+    val currentOnBlurry by rememberUpdatedState(onBlurry)
+    val currentMuted by rememberUpdatedState(muted)
+    val scope = rememberCoroutineScope()
+    // Vidéo réellement lue : [videoKey], ou celle qui la remplace.
+    val playingKey = remember { arrayOf<String?>(null) }
+    fun play(view: WebView, key: String) {
+        playingKey[0] = key
+        view.evaluateJavascript("playTrailer('$key', $currentMuted, $plays, ${++playNumber[0]});", null)
+    }
+    fun replaceBlurry(view: WebView) {
+        val blurry = playingKey[0] ?: return
+        val number = playNumber[0]
+        scope.launch {
+            val better = runCatching { currentOnBlurry(blurry) }.reported("Launcher · bande-annonce floue").getOrNull()
+            if (number != playNumber[0] || page[0] !== view) return@launch
+            if (better == null) view.evaluateJavascript("keepTrailer();", null) else play(view, better)
+        }
+    }
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
@@ -454,6 +476,7 @@ private fun HeroTrailerWebView(
                             "page-ready" -> ready = true
                             "finished:${playNumber[0]}" -> currentOnFinished()
                             "stuck:${playNumber[0]}" -> currentOnBroken()
+                            "blurry:${playNumber[0]}" -> replaceBlurry(view)
                         }
                     }
                 }
@@ -469,7 +492,7 @@ private fun HeroTrailerWebView(
     }
     LaunchedEffect(videoKey, ready) {
         if (!ready) return@LaunchedEffect
-        if (videoKey == null) run("stopTrailer();") else run("playTrailer('$videoKey', $muted, $plays, ${++playNumber[0]});")
+        if (videoKey == null) { playNumber[0]++; run("stopTrailer();") } else webRef?.let { play(it, videoKey) }
     }
     var wasHeld by remember { mutableStateOf(false) }
     LaunchedEffect(held, ready) {

@@ -40,14 +40,15 @@ class YoutubeTrailers(private val http: OkHttpClient, private val baseUrl: Strin
     /**
      * [series] : le titre est une série, et les films du même nom ne comptent pas.
      * [hdOnly] : une vraie bande-annonce en HD ou rien, quand on a déjà de quoi se passer d'elle.
+     * [blurry] : vidéos dont le lecteur a vu qu'elles ne sont pas en HD.
      *
      * YouTube ne dit la définition d'une vidéo que par son filtre « HD ». On cherche donc avec lui, et sans lui
      * seulement s'il ne donne rien et qu'on n'a rien d'autre.
      */
-    suspend fun find(title: String, year: Int?, series: Boolean = false, hdOnly: Boolean = false): YoutubeVideo? {
+    suspend fun find(title: String, year: Int?, series: Boolean = false, hdOnly: Boolean = false, blurry: Set<String> = emptySet()): YoutubeVideo? {
         val query = listOfNotNull(title, year?.toString(), "bande annonce VF").joinToString(" ")
         val hd = rankFrenchTrailers(search(query, hd = true), title, year, series)
-            .filterNot { it.isTeaser || plainWords(it.channel) in FAKE_HD }.take(MAX_CHECKED)
+            .filterNot { it.isTeaser || it.id in blurry || plainWords(it.channel) in FAKE_HD }.take(MAX_CHECKED)
         hd.firstOrNull { isEmbeddable(it.id) }?.let { return it }
         if (hdOnly) return null
         return rankFrenchTrailers(search(query, hd = false), title, year, series)

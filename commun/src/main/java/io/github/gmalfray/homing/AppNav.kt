@@ -386,6 +386,7 @@ internal fun AppNav(startRoute: String?, fromLauncher: Boolean, onLeave: () -> U
             TrailerPlayerScreen(
                 videoKey = entry.argument("key").orEmpty(),
                 onBack = { nav.popBackStack() },
+                onBlurry = { app.tmdb.insteadOf(it)?.key },
             )
         }
     }
