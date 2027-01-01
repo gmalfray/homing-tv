@@ -15,6 +15,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -75,3 +77,58 @@ jobs:
           # Les versions de test (-beta, -rc) sont des pré-versions, que l'adresse releases/latest ignore.
           # Exception : tant que la 1.0.0 n'est pas sortie, ses bêtas sont ce qu'il faut installer.
           prerelease: ${{ contains(steps.version.outputs.name, '-') && !startsWith(steps.version.outputs.name, '1.0.0-beta') }}
+
+  # Après l'APK, et à part : un paquet d'ordinateur en échec ne retient pas la version Android.
+  ordinateur:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOMING_VERSION_NAME: ${{ needs.release.outputs.version }}
+      HOMING_TRACKING_URL: ${{ secrets.HOMING_TRACKING_URL }}
+      HOMING_TMDB_KEY: ${{ secrets.HOMING_TMDB_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      # Noms fixes : l'app reconnaît son paquet à la fin du nom, et l'adresse releases/latest/download ne change jamais.
+      - name: Paquet Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq squashfs-tools
+          desktop/paquet/appimage.sh paquet
+          mv paquet/*.AppImage homing-linux.AppImage
+
+      - name: Paquet Windows
+        if: runner.os == 'Windows'
+        run: |
+          ./gradlew :desktop:packageMsi --stacktrace
+          mv desktop/build/compose/binaries/main/msi/*.msi homing-windows.msi
+
+      - name: Paquet macOS
+        if: runner.os == 'macOS'
+        run: |
+          ./gradlew :desktop:packageDmg --stacktrace
+          mv desktop/build/compose/binaries/main/dmg/*.dmg homing-mac.dmg
+
+      - name: Joindre à la Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" homing-*.* --clobber --repo "$GITHUB_REPOSITORY"

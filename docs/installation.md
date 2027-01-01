@@ -24,6 +24,25 @@ met les deux à disposition. Pour faire de Homing l'écran d'accueil, voir
    applications. Ce réglage se trouve aussi dans **Paramètres > Applications > Accès spécifiques > Installer des
    applications inconnues** ; le nom des menus varie selon la marque.
 
+### Sur un ordinateur
+
+L'interface est celle du téléphone, à la souris et au clavier. `F11` met en plein écran, `Échap` revient en arrière.
+
+- **Windows** 10 ou 11 : ouvrir
+  [homing-windows.msi](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-windows.msi). Windows affiche un
+  avertissement, car le fichier n'a pas de signature payante : *Informations complémentaires*, puis *Exécuter quand même*.
+- **Linux** (Ubuntu 24.04 ou équivalent plus récent) : télécharger
+  [homing-linux.AppImage](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-linux.AppImage), le rendre
+  exécutable dans ses propriétés, puis l'ouvrir. Homing s'ajoute alors au menu des applications.
+- **Mac** (puce Apple) : ouvrir
+  [homing-mac.dmg](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-mac.dmg) et glisser Homing dans
+  Applications. Au premier lancement, macOS le bloque : l'autoriser dans *Réglages Système > Confidentialité et sécurité*.
+  Cette version se fabrique et s'ouvre, mais n'a jamais été essayée sur un vrai Mac.
+
+Les paquets Windows et Linux contiennent Chromium, pour lire les bandes-annonces dans Homing : ils pèsent environ 270 Mo. Sur
+Mac, elles s'ouvrent dans le navigateur. Le lecteur vidéo est mpv, par
+[MediaMP](https://github.com/open-ani/mediamp) ; dans le paquet Linux, il est sous licence GPL 3.
+
 ### Sur une télé ou une box, sans ordinateur
 
 Tout se fait à la télécommande avec **Downloader** (par AFTVnews), une app gratuite du Play Store qui télécharge un
@@ -123,6 +142,9 @@ de confirmer. La première fois, il faut aussi autoriser Homing à installer des
 - Une version de test (`-beta` ou `-rc`) n'est proposée qu'à un appareil qui en utilise déjà une.
 - Une copie signée avec une clé d'essai (build de debug) ne peut pas se mettre à jour ainsi : passer par `adb`.
 - L'interrupteur *Préparer les mises à jour automatiquement* coupe la recherche et le téléchargement de fond.
+
+Sur ordinateur, tout se passe aussi dans *Réglages > Application* : Homing se ferme, se remplace et se rouvre. Sur Mac,
+l'image disque s'ouvre et Homing se glisse à la main dans Applications.
 
 ### Depuis un ordinateur ou un fichier
 
