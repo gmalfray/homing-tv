@@ -90,6 +90,10 @@ ordinateur ou une clé USB, voir [Installer Homing](docs/installation.md).
     <td width="50%"><img src="docs/screenshots/lecteur.jpg" alt="Lecteur vidéo"></td>
     <td width="50%"><img src="docs/screenshots/nouveautes.jpg" alt="Écran Nouveautés"></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/ordinateur-bibliotheque.jpg" alt="Bibliothèque sur un ordinateur"></td>
+    <td width="50%"><img src="docs/screenshots/ordinateur-lecteur.jpg" alt="Lecteur vidéo sur un ordinateur"></td>
+  </tr>
 </table>
 
 ## Pour aller plus loin

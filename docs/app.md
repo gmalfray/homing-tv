@@ -223,6 +223,8 @@ réglages du serveur. Avec Plex Pass, tu as aussi le processeur et la mémoire.
 Sous Windows, Linux et macOS, Homing reprend les écrans du téléphone, avec un menu à gauche quand la fenêtre est large.
 [L'installer](installation.md#sur-un-ordinateur).
 
+![Bibliothèque de films sur ordinateur](screenshots/ordinateur-bibliotheque.jpg)
+
 | Touche ou geste | Effet |
 |-----------------|-------|
 | `F11` (`ctrl cmd F` sur Mac) | plein écran, et retour |
@@ -242,6 +244,8 @@ règles que sur Android. Ce qui n'y est pas :
 - la diffusion vers une télé, la recherche vocale et les commandes d'une télé ;
 - dans le lecteur, les miniatures pendant l'avance, « Voix plus claires », « Mode nuit », « Marquer le générique » et le
   cache de lecture.
+
+![Lecteur sur ordinateur](screenshots/ordinateur-lecteur.jpg)
 
 Un ordinateur ne lance les téléchargements auto que si tu le choisis dans *Réglages > Téléchargements*. Il ne cherche alors
 les nouveautés qu'à l'ouverture de Homing : un appareil toujours allumé convient mieux.
