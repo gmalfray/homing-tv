@@ -326,7 +326,7 @@ class TmdbClientTest {
     }
 
     @Test
-    fun `une video au nom anglais classee en francais laisse passer une vraie VF de YouTube`() = runTest {
+    fun `une video classee en francais sans que son nom le dise laisse passer une vraie VF de YouTube`() = runTest {
         fun video(key: String, name: String) = """{"key":"$key","name":"$name","site":"YouTube","type":"Trailer","iso_639_1":"fr","size":1080}"""
         val found = """{"videoRenderer":{"videoId":"VF","title":{"simpleText":"Coyote vs Acme Bande Annonce VF (2026)"},"lengthText":{"simpleText":"2:06"}}}"""
         suspend fun picked(youtube: String, vararg videos: String) = MockWebServer().use { server ->
@@ -342,6 +342,7 @@ class TmdbClientTest {
         }
         val english = video("EN", "Coyote vs. Acme Official Final Trailer")
         assertEquals("VF", picked(found, english).first)
+        assertEquals("VF", picked(found, video("EN", "Regardez les premières minutes du film !")).first)
         // Rien sur YouTube : elle reste la meilleure.
         assertEquals("EN", picked("{}", english).first)
         // Une vidéo au nom français suffit, sans rien demander à YouTube.

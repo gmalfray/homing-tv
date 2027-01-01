@@ -418,13 +418,14 @@ class TmdbClient(
 
     /**
      * Applique l'ordre de [trailer]. Un teaser français net vaut mieux que l'anglaise, mais cède à une vraie
-     * bande-annonce française, comme une vidéo sans doute anglaise malgré son classement. Une recherche YouTube qui échoue ne retire rien à ce que TMDb a donné.
+     * bande-annonce française, comme une vidéo dont rien ne confirme la langue. Une recherche
+     * YouTube qui échoue ne retire rien à ce que TMDb a donné.
      */
     private inline fun orYoutube(known: TmdbTrailers, search: (YoutubeTrailers, hdOnly: Boolean) -> YoutubeVideo?): Trailer? {
         val french = known.french?.let { Trailer(it.key, teaser = !it.isTrailer) }
         // Taille 0 : TMDb ne la donne pas, rien ne dit que la vidéo est floue.
         val sharp = known.french != null && (known.french.size == 0 || known.french.size >= HD)
-        if (sharp && french?.teaser == false && !known.french.seemsEnglish) return french
+        if (sharp && french?.teaser == false && !known.french.doubtful) return french
         val best = if (sharp) french else known.english?.let { Trailer(it.key, teaser = !it.isTrailer, english = true) } ?: french
         if (youtube == null) return best
         return try {
@@ -503,7 +504,7 @@ class TmdbClient(
                 !EXCERPT.containsMatchIn(plainWords(it.name)) &&
                 (FRENCH_DUB.containsMatchIn(it.name) || !ORIGINAL_VERSION.containsMatchIn(it.name))
         }.sortedWith(
-            compareBy<TmdbVideo> { it.seemsEnglish }
+            compareBy<TmdbVideo> { it.doubtful }
                 .thenBy { it.country.equals("CA", ignoreCase = true) }
                 .thenByDescending { it.isTrailer }
                 .thenByDescending { it.size >= HD }
@@ -512,9 +513,12 @@ class TmdbClient(
                 .thenByDescending { minOf(it.size, FULL_HD) },
         ).firstOrNull()
 
-    /** TMDb se trompe parfois de langue : « Official Final Trailer », classée en français, est sans doute en anglais. */
-    private val TmdbVideo.seemsEnglish: Boolean
-        get() = plainWords(name).let { ENGLISH_NAME.containsMatchIn(it) && !FRENCH_NAME.containsMatchIn(it) }
+    /**
+     * Classée en français, mais rien dans le nom ne le confirme : « Official Final Trailer », « Les premières minutes ».
+     * Sur 172 titres populaires, 9 choix étaient ainsi, et aucun n'était une vraie bande-annonce française de studio.
+     */
+    private val TmdbVideo.doubtful: Boolean
+        get() = name.isNotBlank() && !FRENCH_NAME.containsMatchIn(plainWords(name))
 
     /** Meilleure bande-annonce anglaise en HD, ou null : floue, elle ne vaut pas mieux que la française. */
     private fun pickEnglishTrailer(all: List<TmdbVideo>): TmdbVideo? =
@@ -544,7 +548,6 @@ class TmdbClient(
         private val ENGLISH_EXCERPT = Regex("""\b(clip|scene|sizzle|promo|featurette|making of|box set|review|reaction)\b""")
         /** Nom d'une vidéo doublée en français, même si la VOST y est aussi citée. */
         private val FRENCH_DUB = Regex("""\b(vf[fq]?|version française)\b""", RegexOption.IGNORE_CASE)
-        private val ENGLISH_NAME = Regex("""\b(trailer|official)\b""")
         private val FRENCH_NAME = Regex("""\b(bandes? annonces?|ba|vf[fq]?|francais\w*|officiel\w*)\b""")
         /** Pages TMDb agrégées pour les Nouveautés (20 résultats par page). */
         private const val NEW_RELEASES_PAGES = 3
