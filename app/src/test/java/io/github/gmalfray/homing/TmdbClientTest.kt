@@ -287,8 +287,8 @@ class TmdbClientTest {
 
     @Test
     fun `a choix egal, la bande-annonce la plus nette est preferee, sans courir apres la 4K`() = runTest {
-        fun video(key: String, size: Int, official: Boolean, type: String = "Trailer") =
-            """{"key":"$key","site":"YouTube","type":"$type","official":$official,"iso_639_1":"fr","size":$size}"""
+        fun video(key: String, size: Int, official: Boolean, type: String = "Trailer", name: String = "") =
+            """{"key":"$key","name":"$name","site":"YouTube","type":"$type","official":$official,"iso_639_1":"fr","size":$size}"""
         suspend fun picked(vararg videos: String) = MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"results":[${videos.joinToString(",")}]}"""))
             client(server).trailer(MediaKind.MOVIE, 7)?.key
@@ -297,6 +297,7 @@ class TmdbClientTest {
         assertEquals("OFF", picked(video("FAN", 1080, false), video("OFF", 720, true)))
         assertEquals("FHD", picked(video("HD", 720, true), video("FHD", 1080, true), video("UHD", 2160, true)))
         assertEquals("BA", picked(video("TEASER", 1080, true, "Teaser"), video("BA", 480, true)))
+        assertEquals("BA", picked(video("J15", 1080, true, name = "L'ODYSSÉE | Bande-annonce J-15 VF"), video("BA", 1080, true, name = "L'ODYSSÉE | Nouvelle Bande-annonce officielle VF")))
     }
 
     @Test

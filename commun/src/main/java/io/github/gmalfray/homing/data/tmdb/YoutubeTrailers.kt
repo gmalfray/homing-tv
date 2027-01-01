@@ -207,9 +207,10 @@ private val SUBTITLED = Regex("\\b(vost\\w*|vo|v o|stfr|sous titr\\w*|subtitle\\
 private val NOT_A_TRAILER = Regex("\\b(reactions?|review|critique|avis|analyse|explications?|parodie|fan ?made|concept|gameplay|jeu video|making of)\\b")
 private val YEAR = Regex("\\b(19|20)\\d{2}\\b")
 private val NUMBER = Regex("\\b\\d{1,2}\\b")
-/** Numéros qui ne désignent pas une suite : « bande annonce 2 », « saison 3 », « 25 décembre »… */
+/** Numéros qui ne désignent pas une suite : « bande annonce 2 », « saison 3 », « 25 décembre », « 15.07.26 »… */
 private val NUMBERED_LABEL = Regex(
     "\\b(annonce|trailer|teaser|vf|saison|season|no|n)( officielle?)? \\d{1,2}\\b|" +
         "\\b\\d{1,2} (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\\b|" +
+        "\\b\\d{1,2} \\d{1,2} (20)?\\d{2}\\b|" +
         "\\b4 ?k\\b",
 )

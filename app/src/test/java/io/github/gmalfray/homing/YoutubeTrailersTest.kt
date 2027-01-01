@@ -54,6 +54,8 @@ class YoutubeTrailersTest {
             listOf("LE CHAT POTTÉ 2 : LA DERNIÈRE QUÊTE Bande Annonce VF (2022)"),
             kept("Le Chat potté 2 : La Dernière Quête", 2022, "LE CHAT POTTÉ 2 : LA DERNIÈRE QUÊTE Bande Annonce VF (2022)"),
         )
+        // Une date de sortie en chiffres n'est pas un numéro de suite.
+        assertEquals(1, kept("L'Odyssée", 2026, "L'ODYSSÉE | Bande-annonce officielle VF [Au cinéma le 15.07.26]").size)
         assertTrue(kept("Le Roi Lion", 1994, "LE ROI LION Bande Annonce VF (2019)").isEmpty())
     }
 

@@ -488,6 +488,7 @@ class TmdbClient(
             compareBy<TmdbVideo> { it.country.equals("CA", ignoreCase = true) }
                 .thenByDescending { it.isTrailer }
                 .thenByDescending { it.size >= HD }
+                .thenBy { COUNTDOWN.containsMatchIn(plainWords(it.name)) }
                 .thenByDescending { it.official }
                 // Au-delà du 1080p, rien à gagner : l'aperçu ne joue pas de 4K.
                 .thenByDescending { minOf(it.size, FULL_HD) },
@@ -519,6 +520,8 @@ class TmdbClient(
         /** Nom d'un extrait ou d'un résumé, que TMDb range parfois parmi les bandes-annonces. */
         private val EXCERPT = Regex("""\b(clip|extraits?|resume|making of)\b""")
         private val ENGLISH_EXCERPT = Regex("""\b(clip|scene|sizzle|promo|featurette|making of|box set|review|reaction)\b""")
+        /** « Bande-annonce J-15 » : une vidéo de compte à rebours, parfois moins nette que TMDb ne l'annonce (« L'Odyssée »). */
+        private val COUNTDOWN = Regex("""\bj \d{1,2}\b""")
         /** Nom d'une vidéo doublée en français, même si la VOST y est aussi citée. */
         private val FRENCH_DUB = Regex("""\b(vf[fq]?|version française)\b""", RegexOption.IGNORE_CASE)
         /** Pages TMDb agrégées pour les Nouveautés (20 résultats par page). */
