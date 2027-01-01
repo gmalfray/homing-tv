@@ -26,11 +26,15 @@ met les deux à disposition. Pour faire de Homing l'écran d'accueil, voir
 
 ### Sur un ordinateur
 
-L'interface est celle du téléphone, à la souris et au clavier. `F11` met en plein écran, `Échap` revient en arrière.
+L'interface est celle du téléphone, à la souris et au clavier. `F11` met en plein écran (`ctrl cmd F`
+sur Mac), `Échap` revient en arrière.
 
 - **Windows** 10 ou 11 : ouvrir
-  [homing-windows.msi](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-windows.msi). Windows affiche un
-  avertissement, car le fichier n'a pas de signature payante : *Informations complémentaires*, puis *Exécuter quand même*.
+  [homing-windows.msi](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-windows.msi). Le fichier n'a
+  pas de signature payante, d'où deux avertissements possibles :
+  - Edge retient le téléchargement : *…* à côté du fichier, *Conserver*, la flèche à côté de *Supprimer*, puis *Conserver quand
+    même* ;
+  - Windows bloque l'ouverture : *Informations complémentaires*, puis *Exécuter quand même*.
 - **Linux** (Ubuntu 24.04 ou équivalent plus récent) : télécharger
   [homing-linux.AppImage](https://github.com/gmalfray/homing-tv/releases/latest/download/homing-linux.AppImage), le rendre
   exécutable dans ses propriétés, puis l'ouvrir. Homing s'ajoute alors au menu des applications.
