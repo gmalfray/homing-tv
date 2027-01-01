@@ -1,7 +1,7 @@
 package io.github.gmalfray.homing
 
 import io.github.gmalfray.homing.data.AppSettings
-import io.github.gmalfray.homing.data.tmdb.FrenchTrailer
+import io.github.gmalfray.homing.data.tmdb.Trailer
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TitleLogo
 import io.github.gmalfray.homing.data.tmdb.TmdbClient
@@ -197,17 +197,26 @@ class TmdbClientTest {
     }
 
     @Test
-    fun `sans version francaise, pas de repli sur la version originale`() = runTest {
+    fun `sans version francaise nette, la version anglaise en HD, dans la meme requete`() = runTest {
+        fun video(key: String, language: String, size: Int, type: String = "Trailer", name: String = "Trailer") =
+            """{"key":"$key","name":"$name","site":"YouTube","type":"$type","official":true,"iso_639_1":"$language","size":$size}"""
+        suspend fun picked(vararg videos: String) = MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"results":[${videos.joinToString(",")}]}"""))
+            client(server).trailer(MediaKind.TV, 7).also {
+                assertEquals(1, server.requestCount)
+                assertEquals("fr,en", server.takeRequest().requestUrl!!.queryParameter("include_video_language"))
+            }
+        }
+        val english = Trailer("EN", teaser = false, english = true)
+        assertEquals(english, picked(video("CLIP", "en", 1080, name = "Official Sizzle"), video("TEASER", "en", 1080, "Teaser"), video("EN", "en", 1080)))
+        assertEquals(english, picked(video("FLOUE", "fr", 480), video("EN", "en", 1080)))
+        assertEquals("NETTE", picked(video("NETTE", "fr", 720), video("EN", "en", 2160))?.key)
+        assertEquals("TEASER", picked(video("TEASER", "fr", 1080, "Teaser"), video("EN", "en", 1080))?.key)
+        assertEquals("FLOUE", picked(video("FLOUE", "fr", 360), video("EN", "en", 480))?.key)
+        assertNull(picked(video("EN", "en", 480)))
         MockWebServer().use { server ->
-            server.enqueue(
-                MockResponse().setBody(
-                    """{"results":[
-                        {"key":"EN","name":"Official Trailer","site":"YouTube","type":"Trailer","official":true,"iso_639_1":"en","iso_3166_1":"US"}
-                    ]}""",
-                ),
-            )
-            assertNull(client(server).trailer(MediaKind.TV, 7)?.key)
-            assertEquals(1, server.requestCount)
+            server.enqueue(MockResponse().setBody("""{"results":[]}"""))
+            assertNull(client(server).trailer(MediaKind.TV, 7))
         }
     }
 
@@ -294,7 +303,7 @@ class TmdbClientTest {
     fun `un teaser range en bande-annonce reste un teaser`() = runTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"results":[{"key":"T","name":"Bande-annonce teaser [VF]","site":"YouTube","type":"Trailer","official":true,"iso_639_1":"fr"}]}"""))
-            assertEquals(FrenchTrailer("T", teaser = true), client(server).trailer(MediaKind.MOVIE, 7))
+            assertEquals(Trailer("T", teaser = true), client(server).trailer(MediaKind.MOVIE, 7))
         }
     }
 

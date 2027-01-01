@@ -22,7 +22,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** Une vidéo trouvée par la recherche YouTube. [seconds] est null si la durée est absente (direct). */
-data class YoutubeVideo(val id: String, val title: String, val seconds: Int?) {
+data class YoutubeVideo(val id: String, val title: String, val seconds: Int?, val channel: String = "") {
     /** « Teaser », ou « bande-annonce teaser » : pas encore la vraie bande-annonce. */
     val isTeaser: Boolean get() = namesTeaser(title)
 }
@@ -39,16 +39,22 @@ class YoutubeTrailers(private val http: OkHttpClient, private val baseUrl: Strin
 
     /**
      * [series] : le titre est une série, et les films du même nom ne comptent pas.
-     * [fullOnly] : une vraie bande-annonce ou rien, les teasers ne comptent pas.
+     * [hdOnly] : une vraie bande-annonce en HD ou rien, quand on a déjà de quoi se passer d'elle.
+     *
+     * YouTube ne dit la définition d'une vidéo que par son filtre « HD ». On cherche donc avec lui, et sans lui
+     * seulement s'il ne donne rien et qu'on n'a rien d'autre.
      */
-    suspend fun find(title: String, year: Int?, series: Boolean = false, fullOnly: Boolean = false): YoutubeVideo? {
+    suspend fun find(title: String, year: Int?, series: Boolean = false, hdOnly: Boolean = false): YoutubeVideo? {
         val query = listOfNotNull(title, year?.toString(), "bande annonce VF").joinToString(" ")
-        return rankFrenchTrailers(search(query), title, year, series)
-            .filterNot { fullOnly && it.isTeaser }
-            .take(MAX_CHECKED).firstOrNull { isEmbeddable(it.id) }
+        val hd = rankFrenchTrailers(search(query, hd = true), title, year, series)
+            .filterNot { it.isTeaser || plainWords(it.channel) in FAKE_HD }.take(MAX_CHECKED)
+        hd.firstOrNull { isEmbeddable(it.id) }?.let { return it }
+        if (hdOnly) return null
+        return rankFrenchTrailers(search(query, hd = false), title, year, series)
+            .filterNot { it in hd }.take(MAX_CHECKED).firstOrNull { isEmbeddable(it.id) }
     }
 
-    private suspend fun search(query: String): List<YoutubeVideo> {
+    private suspend fun search(query: String, hd: Boolean): List<YoutubeVideo> {
         val payload = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
@@ -59,6 +65,7 @@ class YoutubeTrailers(private val http: OkHttpClient, private val baseUrl: Strin
                 }
             }
             put("query", query)
+            if (hd) put("params", HD_FILTER)
         }
         val request = Request.Builder().url("$baseUrl/youtubei/v1/search?prettyPrint=false")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
@@ -85,6 +92,8 @@ class YoutubeTrailers(private val http: OkHttpClient, private val baseUrl: Strin
         const val BASE = "https://www.youtube.com"
         const val CLIENT_VERSION = "2.20261201.00.00"
         const val MAX_CHECKED = 3
+        /** Le filtre « HD » de la page de recherche, tel qu'elle l'écrit dans son adresse (sp=). */
+        const val HD_FILTER = "EgIgAQ=="
     }
 }
 
@@ -111,7 +120,7 @@ private fun JsonObject.toVideo(): YoutubeVideo? {
     val seconds = youtubeText(this["lengthText"]).split(":").map { it.trim().toIntOrNull() }
         .takeIf { parts -> parts.none { it == null } }
         ?.fold(0) { total, part -> total * 60 + part!! }
-    return YoutubeVideo(id, title, seconds)
+    return YoutubeVideo(id, title, seconds, youtubeText(this["ownerText"]))
 }
 
 /** YouTube écrit un texte soit en « simpleText », soit en morceaux « runs ». */
@@ -124,13 +133,15 @@ private fun youtubeText(element: JsonElement?): String {
 
 /**
  * Garde les bandes-annonces françaises de ce titre, les teasers en dernier, les « VF » d'abord, sinon dans
- * l'ordre de YouTube.
+ * l'ordre de YouTube. Pour un film ancien, celles qui portent l'année passent devant : ses extraits sont souvent
+ * publiés sous le nom de bande-annonce. Pas pour un film récent, où le studio n'écrit pas l'année.
  * Une suite (« Le Chat potté 2 » pour « Le Chat potté ») ou une autre version du film (année éloignée)
  * est écartée, comme un film dont le nom contient celui demandé (« Billie, à la croisée des mondes »).
  */
 internal fun rankFrenchTrailers(videos: List<YoutubeVideo>, title: String, year: Int?, series: Boolean = false): List<YoutubeVideo> {
     val wanted = plainWords(title)
     if (wanted.isEmpty()) return emptyList()
+    val old = !series && year != null && year < STUDIOS_ON_YOUTUBE
     val titleNumbers = NUMBER.findAll(wanted).map { it.value }.toSet()
     return videos.filter { video ->
         val name = plainWords(video.title)
@@ -146,7 +157,11 @@ internal fun rankFrenchTrailers(videos: List<YoutubeVideo>, title: String, year:
             otherNumbers.none() &&
             !(series && looksLikeFilm(rest)) &&
             (year == null || years.isEmpty() || years.any { abs(it - year) <= 1 })
-    }.sortedWith(compareBy<YoutubeVideo> { it.isTeaser }.thenByDescending { DUBBED.containsMatchIn(plainWords(it.title)) })
+    }.sortedWith(
+        compareBy<YoutubeVideo> { it.isTeaser }
+            .thenByDescending { DUBBED.containsMatchIn(plainWords(it.title)) }
+            .thenByDescending { old && YEAR.containsMatchIn(plainWords(it.title).replaceFirst(wanted, "")) },
+    )
 }
 
 /** Vrai si le nom du film (la barre dans [rest]) n'est entouré que d'habillage, donc n'est pas un bout d'un autre nom. */
@@ -176,10 +191,14 @@ private val DRESSING = setOf(
     "film", "serie", "saison", "le", "la", "du", "de", "en", "4k", "hd",
     "disney", "pixar", "marvel", "netflix",
 )
+/** Chaînes qui publient en « HD » de vieilles copies agrandies, avec leur publicité, ou le mauvais film (vérifié à l'œil). */
+private val FAKE_HD = setOf("films exclu", "retro movie trailers", "cine concept", "julca edit")
 private val ARTICLES = setOf("le", "la", "du", "de", "en")
 private val FILM = Regex("\\b(film|cinema)\\b")
 private val SERIES_LABEL = Regex("\\b(saison|serie|episodes?|semaine)\\b")
 private val TRAILER_SECONDS = 20..300
+/** Avant cette année, YouTube n'existait pas : la bande-annonce d'un film y a été mise après coup, par n'importe qui. */
+private const val STUDIOS_ON_YOUTUBE = 2005
 private val TRAILER = Regex("\\b(bandes? annonces?|trailer|teaser|ba)\\b")
 private val TEASER = Regex("\\bteasers?\\b")
 private val DUBBED = Regex("\\b(vf[fq]?|version francaise|en francais|trailer francais|doublage francais)\\b")
