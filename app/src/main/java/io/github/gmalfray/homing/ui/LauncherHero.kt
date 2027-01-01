@@ -422,12 +422,15 @@ private fun HeroTrailerWebView(
     val currentOnBroken by rememberUpdatedState(onBroken)
     val currentOnBlurry by rememberUpdatedState(onBlurry)
     val currentMuted by rememberUpdatedState(muted)
+    val currentHeld by rememberUpdatedState(held)
     val scope = rememberCoroutineScope()
     // Vidéo réellement lue : [videoKey], ou celle qui la remplace.
     val playingKey = remember { arrayOf<String?>(null) }
     fun play(view: WebView, key: String) {
         playingKey[0] = key
-        view.evaluateJavascript("playTrailer('$key', $currentMuted, $plays, ${++playNumber[0]});", null)
+        // Un panneau ouvert pendant la vérification : la remplaçante attend elle aussi sa fermeture.
+        val wait = if (currentHeld) "pauseTrailer();" else ""
+        view.evaluateJavascript("playTrailer('$key', $currentMuted, $plays, ${++playNumber[0]});$wait", null)
     }
     fun replaceBlurry(view: WebView) {
         val blurry = playingKey[0] ?: return
