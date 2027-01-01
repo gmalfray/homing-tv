@@ -468,7 +468,7 @@ private fun Playback(
     val showCard = upNextVisible && !showTracks && (countingDown || !controlsVisible)
     val commands = controlsVisible && !countingDown && !stillThere
     LaunchedEffect(settings.subtitleLook) { withContext(Dispatchers.IO) { video.show(settings.subtitleLook) } }
-    LaunchedEffect(commands) { withContext(Dispatchers.IO) { video.subtitleHeight(if (commands) 84 else 100) } }
+    LaunchedEffect(commands) { withContext(Dispatchers.IO) { video.subtitleHeight(if (commands) 74 else 100) } }
 
     fun closeCard() {
         if (countingDown) autoplayCancelled = true else speechEnd = null

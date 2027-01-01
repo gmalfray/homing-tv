@@ -281,7 +281,7 @@ internal fun CastRemoteContent(
             playFocus, barFocused = false,
         )
         Column(
-            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 80.dp, start = 24.dp, end = 24.dp),
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 76.dp, start = 24.dp, end = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             CastLine(Icons.Default.CastConnected, if (state.playing || state.positionMs > 0 && !state.waiting) "Diffusion sur ${state.device}" else "Préparation sur ${state.device}")

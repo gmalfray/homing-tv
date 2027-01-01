@@ -2,7 +2,6 @@ package io.github.gmalfray.homing.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -92,19 +91,16 @@ internal fun PlaybackFacts(facts: List<PlaybackFact>, modifier: Modifier = Modif
     if (facts.isEmpty()) return
     val phone = LocalIsPhone.current
     val style = if (phone) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall
-    BoxWithConstraints(modifier) {
-        Column(
-            // Sur téléphone, entre la barre du haut et les boutons du milieu : serré, pour n'en couvrir aucun. Debout, la
-            // place ne manque pas en hauteur, et la barre du haut est juste au-dessus.
-            Modifier.statusBarsPadding().padding(top = if (!phone) 28.dp else if (maxWidth < 600.dp) 80.dp else 72.dp, end = LocalScreenPadding.current, start = LocalScreenPadding.current)
-                .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(14.dp)).padding(horizontal = if (phone) 12.dp else 18.dp, vertical = if (phone) 8.dp else 14.dp),
-            verticalArrangement = Arrangement.spacedBy(if (phone) 1.dp else 6.dp),
-        ) {
-            facts.forEach { fact ->
-                Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 14.dp)) {
-                    Text(fact.label, Modifier.width(if (phone) 92.dp else 118.dp), style = style, color = Palette.Muted, maxLines = 1)
-                    Text(fact.value, Modifier.widthIn(max = 320.dp), style = style, color = Palette.Text)
-                }
+    Column(
+        // Sur téléphone, entre la barre du haut et les boutons du milieu : serré, pour n'en couvrir aucun.
+        modifier.statusBarsPadding().padding(top = if (phone) 60.dp else 28.dp, end = LocalScreenPadding.current, start = LocalScreenPadding.current)
+            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(14.dp)).padding(horizontal = if (phone) 12.dp else 18.dp, vertical = if (phone) 8.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (phone) 1.dp else 6.dp),
+    ) {
+        facts.forEach { fact ->
+            Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 14.dp)) {
+                Text(fact.label, Modifier.width(if (phone) 92.dp else 118.dp), style = style, color = Palette.Muted, maxLines = 1)
+                Text(fact.value, Modifier.widthIn(max = 320.dp), style = style, color = Palette.Text)
             }
         }
     }

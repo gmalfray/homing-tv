@@ -121,7 +121,8 @@ internal class PlayerActions(
 
 /**
  * Commandes du lecteur. Télé : tout en bas, l'image reste dégagée. Téléphone : lecture et sauts au centre, sous les
- * pouces. [barFocused] : la télécommande est sur la vidéo, où Gauche et Droite déplacent la barre.
+ * pouces, et le titre en bas à gauche comme sur la télé. [barFocused] : la télécommande est sur la vidéo, où
+ * Gauche et Droite déplacent la barre.
  */
 @Composable
 internal fun PlayerControls(view: PlayerStatus, actions: PlayerActions, playFocus: FocusRequester, barFocused: Boolean) {
@@ -172,9 +173,9 @@ private fun TvControls(view: PlayerStatus, actions: PlayerActions, playFocus: Fo
 
 @Composable
 private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus: FocusRequester) {
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.3f to Color.Transparent, 0.65f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f)),
+            Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.3f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f)),
         ).statusBarsPadding().navigationBarsPadding(),
     ) {
         Row(
@@ -183,19 +184,12 @@ private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus:
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             TvIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", actions.onBack)
-            BoxWithConstraints(Modifier.weight(1f)) {
-                // Téléphone debout : les boutons laissent peu de largeur, un logo plus haut n'y gagnerait rien.
-                val height = if (maxWidth < 320.dp) 40.dp else 48.dp
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // Seul, le titre s'aligne sur les boutons ; sinon il se pose sur la ligne de l'épisode.
-                    TitleOrLogo(view, height, MaterialTheme.typography.titleMedium, if (view.subtitle == null) Alignment.CenterStart else Alignment.BottomStart)
-                    view.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-            }
+            Spacer(Modifier.weight(1f))
             actions.onCast?.let { TvIconButton(if (view.casting) Icons.Default.CastConnected else Icons.Default.Cast, "Diffuser sur une télé", it) }
             actions.onFacts?.let { TvIconButton(Icons.Default.Info, if (view.factsShown) "Cacher les infos de lecture" else "Infos de lecture", it) }
             actions.onTracks?.let { TvIconButton(Icons.Default.ClosedCaption, "Audio et sous-titres", it) }
         }
+        val short = maxHeight < 480.dp
         // Posés sur l'image : un fond sombre les garde lisibles sur une scène claire.
         val onImage = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape)
         if (view.scrubMs == null) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -208,7 +202,15 @@ private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus:
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (view.scrubMs != null) ScrubPreview(view, 176.dp)
-            else actions.onMarkIntro?.let { TvPill(MARK_INTRO, it, onImage.align(Alignment.End), icon = Icons.Default.Flag) }
+            else Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Téléphone couché : plus petit, pour rester sous les boutons du milieu et à gauche des sous-titres.
+                    if (short) TitleOrLogo(view, 40.dp, MaterialTheme.typography.titleLarge, maxWidth = 200.dp)
+                    else TitleOrLogo(view, 56.dp, MaterialTheme.typography.titleLarge)
+                    view.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                actions.onMarkIntro?.let { TvPill(MARK_INTRO, it, onImage, icon = Icons.Default.Flag) }
+            }
             TimeBar(view, actions, active = true)
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvPill("Début", actions.onRestart, icon = Icons.Default.Replay)
@@ -227,9 +229,9 @@ private fun PhoneControls(view: PlayerStatus, actions: PlayerActions, playFocus:
 
 /** Logo du titre, calé à gauche ; le titre écrit tant qu'il n'y en a pas. */
 @Composable
-private fun TitleOrLogo(view: PlayerStatus, height: Dp, style: TextStyle, alignment: Alignment = Alignment.BottomStart) {
+private fun TitleOrLogo(view: PlayerStatus, height: Dp, style: TextStyle, maxWidth: Dp = 320.dp) {
     // Même hauteur dans les deux cas : rien ne bouge quand le logo arrive.
-    LogoOrText(view.title, view.logo, pending = false, Modifier.height(height).widthIn(max = 320.dp), Modifier.height(height), alignment) {
+    LogoOrText(view.title, view.logo, pending = false, Modifier.height(height).widthIn(max = maxWidth), Modifier.height(height)) {
         Text(view.title, style = style, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
