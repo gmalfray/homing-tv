@@ -2,6 +2,7 @@ package io.github.gmalfray.homing
 
 import io.github.gmalfray.homing.data.AppSettings
 import io.github.gmalfray.homing.data.tmdb.Trailer
+import io.github.gmalfray.homing.data.tmdb.YoutubeTrailers
 import io.github.gmalfray.homing.data.tmdb.BlurryTrailers
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TitleLogo
@@ -322,6 +323,30 @@ class TmdbClientTest {
             assertEquals(requests, server.requestCount)
         }
         file.delete()
+    }
+
+    @Test
+    fun `une video au nom anglais classee en francais laisse passer une vraie VF de YouTube`() = runTest {
+        fun video(key: String, name: String) = """{"key":"$key","name":"$name","site":"YouTube","type":"Trailer","iso_639_1":"fr","size":1080}"""
+        val found = """{"videoRenderer":{"videoId":"VF","title":{"simpleText":"Coyote vs Acme Bande Annonce VF (2026)"},"lengthText":{"simpleText":"2:06"}}}"""
+        suspend fun picked(youtube: String, vararg videos: String) = MockWebServer().use { server ->
+            serve(server, mapOf(
+                "/movie/7/videos" to """{"results":[${videos.joinToString(",")}]}""",
+                "/movie/7" to """{"id":7,"title":"Coyote vs. Acme","release_date":"2026-08-28"}""",
+                "/youtubei/v1/search" to youtube,
+                "/oembed" to "{}",
+            ))
+            val url = server.url("/").toString().trimEnd('/')
+            val client = TmdbClient(OkHttpClient(), url, youtube = YoutubeTrailers(OkHttpClient(), url)) { AppSettings(tmdbApiKey = "k") }
+            client.trailer(MediaKind.MOVIE, 7)?.key to server.requestCount
+        }
+        val english = video("EN", "Coyote vs. Acme Official Final Trailer")
+        assertEquals("VF", picked(found, english).first)
+        // Rien sur YouTube : elle reste la meilleure.
+        assertEquals("EN", picked("{}", english).first)
+        // Une vidéo au nom français suffit, sans rien demander à YouTube.
+        assertEquals("BA" to 1, picked(found, english, video("BA", "Official Trailer [VF]")))
+        assertEquals("BA" to 1, picked(found, video("BA", "Trailer officiel")))
     }
 
     @Test
