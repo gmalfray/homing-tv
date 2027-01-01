@@ -1197,8 +1197,9 @@ private fun Playback(
 
         // La feuille de choix ouverte passe devant : le bouton et la carte attendent sa fermeture.
         if (showSkip && skippable != null && !showTracks && !showCard) {
-            // Au-dessus des commandes quand elles sont là.
-            Box(Modifier.fillMaxSize().padding(start = 36.dp, top = 36.dp, end = 36.dp, bottom = if (!commands) 36.dp else if (isPhone) 116.dp else 168.dp), contentAlignment = Alignment.BottomEnd) {
+            // Au-dessus des commandes quand elles sont là, et du titre sur un téléphone debout, trop étroit pour les deux.
+            val overPhone = if (LocalConfiguration.current.screenWidthDp < 600) 200.dp else 116.dp
+            Box(Modifier.fillMaxSize().padding(start = 36.dp, top = 36.dp, end = 36.dp, bottom = if (!commands) 36.dp else if (isPhone) overPhone else 168.dp), contentAlignment = Alignment.BottomEnd) {
                 PillButton(
                     "Passer le générique",
                     {
