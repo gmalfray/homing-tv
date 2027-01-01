@@ -4,11 +4,16 @@ import io.github.gmalfray.homing.Folders
 import io.github.gmalfray.homing.HomingApp
 import io.github.gmalfray.homing.Os
 import io.github.gmalfray.homing.system
+import java.awt.Color
 import java.awt.Desktop
 import java.awt.event.KeyEvent
 import java.io.File
+import java.io.OutputStream
 import java.net.URI
 import javax.swing.SwingUtilities
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.cef.CefApp
 import org.cef.CefClient
 import org.cef.CefSettings
@@ -45,11 +50,55 @@ internal object TrailerBrowser {
 
     private var app: CefApp? = null
     private var broken = false
+    private var loaded = false
+
+    /** Terminé quand Chromium est prêt à ouvrir une page. */
+    private val ready = CompletableDeferred<Unit>()
 
     val available: Boolean get() = folder != null && !broken
 
-    /** Page de la bande-annonce ; null si Chromium ne démarre pas. [onKey] reçoit Échap et F11, que la page garderait. */
-    fun open(videoKey: String, onKey: (Int) -> Unit): Page? = try {
+    /**
+     * Charge les fichiers de Chromium hors du fil de l'écran. Windows les fait d'abord analyser par son antivirus : la première
+     * fois, cela prend des dizaines de secondes.
+     */
+    private suspend fun load() = withContext(Dispatchers.IO) {
+        if (loaded) return@withContext
+        runCatching {
+            val folder = folder!!
+            SystemBootstrap.setLoader { }
+            runCatching { System.loadLibrary("jawt") }
+            val libraries = if (system == Os.WINDOWS) listOf("chrome_elf.dll", "libcef.dll", "jcef.dll") else listOf("libjcef.so")
+            libraries.forEach { System.load(File(folder, it).path) }
+            // Lu en entier pour la même raison, avant que Chromium ne le lance.
+            helper(folder).inputStream().use { it.copyTo(OutputStream.nullOutputStream()) }
+        }.onFailure { fail(it) }
+        loaded = true
+    }
+
+    /** Prépare Chromium, des dizaines de secondes la première fois. Ouverte avant, la page laisserait un écran vide pendant ce temps. */
+    suspend fun prepare() {
+        load()
+        if (broken) return
+        // Le premier client démarre Chromium.
+        if (app == null) try { start(folder!!).createClient() } catch (e: Throwable) { return fail(e) }
+        ready.await()
+    }
+
+    private fun fail(e: Throwable) {
+        broken = true
+        io.github.gmalfray.homing.data.ErrorReport.note("Bande-annonce · Chromium", e)
+    }
+
+    /**
+     * Page de la bande-annonce, après [prepare] ; null si Chromium ne démarre pas. [onKey] reçoit Échap et F11, que la page garderait.
+     * [window] : fenêtre de Homing sous Windows.
+     */
+    fun open(videoKey: String, window: Long?, onKey: (Int) -> Unit): Page? = try {
+        var page: Page? = null
+        val keys = window?.let {
+            WindowsKeys { key -> SwingUtilities.invokeLater { if (key == KeyEvent.VK_SPACE) page?.playOrPause() else onKey(key) } }
+        }
+        keys?.watchWindow(window)
         val client = start(folder!!).createClient()
         client.addKeyboardHandler(object : CefKeyboardHandlerAdapter() {
             override fun onPreKeyEvent(browser: CefBrowser, event: CefKeyEvent, shortcut: BoolRef): Boolean {
@@ -64,6 +113,12 @@ internal object TrailerBrowser {
         })
         // Un lien vers YouTube s'ouvre dans le vrai navigateur, où l'on a ses comptes et ses habitudes.
         client.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
+            // Appelé sur le fil de Chromium, celui de ses fenêtres.
+            override fun onAfterCreated(browser: CefBrowser) {
+                keys?.watchCurrentThread()
+                window?.let(::darkenChromium)
+            }
+
             override fun onBeforePopup(browser: CefBrowser, frame: CefFrame, url: String, name: String): Boolean {
                 outside(url)
                 return true
@@ -76,20 +131,22 @@ internal object TrailerBrowser {
                 return true
             }
         })
-        Page(client, client.createBrowser("$ORIGIN/assets/trailer.html?v=$videoKey", false, false))
+        Page(client, client.createBrowser("$ORIGIN/assets/trailer.html?v=$videoKey", false, false), keys).also { page = it }
     } catch (e: Throwable) {
         // Une bibliothèque absente du système est une erreur, pas une exception : rien ici ne doit fermer Homing.
-        broken = true
-        io.github.gmalfray.homing.data.ErrorReport.note("Bande-annonce · Chromium", e)
+        fail(e)
         null
     }
 
-    class Page(private val client: CefClient, private val browser: CefBrowser) {
+    class Page(private val client: CefClient, private val browser: CefBrowser, private val keys: WindowsKeys?) {
         val component get() = browser.uiComponent
+
+        init { component.background = Color.BLACK }
 
         fun playOrPause() = browser.executeJavaScript(PLAY_OR_PAUSE, ORIGIN, 0)
 
         fun close() {
+            keys?.close()
             browser.close(true)
             client.dispose()
         }
@@ -104,12 +161,8 @@ internal object TrailerBrowser {
     }
 
     private fun start(folder: File): CefApp = app ?: run {
-        SystemBootstrap.setLoader { }
-        runCatching { System.loadLibrary("jawt") }
         // java-cef cherche ses fichiers dans ce chemin.
         System.setProperty("java.library.path", folder.path + File.pathSeparator + System.getProperty("java.library.path"))
-        val libraries = if (system == Os.WINDOWS) listOf("chrome_elf.dll", "libcef.dll", "jcef.dll") else listOf("libjcef.so")
-        libraries.forEach { System.load(File(folder, it).path) }
         val arguments = listOfNotNull(
             "--autoplay-policy=no-user-gesture-required",
             // Aucune requête en dehors de la vidéo.
@@ -130,6 +183,7 @@ internal object TrailerBrowser {
             // Pas avant : Chromium s'arrête net si on lui parle pendant son démarrage.
             override fun onContextInitialized() {
                 CefApp.getInstance().registerSchemeHandlerFactory("https", HOST) { _, _, _, _ -> TrailerPage() }
+                ready.complete(Unit)
             }
 
             override fun onBeforeCommandLineProcessing(type: String, line: CefCommandLine) {
@@ -182,9 +236,27 @@ internal object TrailerBrowser {
         }
     }
 
-    private val page: ByteArray by lazy { HomingApp::class.java.getResourceAsStream("/trailer.html")!!.use { it.readBytes() } }
+    private val page: ByteArray by lazy {
+        HomingApp::class.java.getResourceAsStream("/trailer.html")!!.use { it.readBytes().decodeToString() }
+            .replace("</body>", "$WAITING</body>").encodeToByteArray()
+    }
 
     private const val HOST = "appassets.androidplatform.net"
     private const val ORIGIN = "https://$HOST"
+    /**
+     * Rond d'attente par-dessus le lecteur, retiré quand la vidéo commence. Si elle ne commence pas 5 secondes après le chargement,
+     * YouTube a sans doute quelque chose à dire ou à demander.
+     */
+    private const val WAITING = """<style>
+#attente { position: fixed; inset: 0; background: #000; pointer-events: none; }
+#attente::after { content: ''; position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -20px; border: 4px solid #f2f2f7;
+  border-top-color: transparent; border-radius: 50%; animation: tour 1s linear infinite; }
+@keyframes tour { to { transform: rotate(360deg); } }
+</style><div id="attente"></div><script>
+var waiting = document.getElementById('attente');
+var watch = setInterval(function () { if (player && player.getPlayerState && player.getPlayerState() === 1) show(); }, 100);
+function show() { clearInterval(watch); waiting.remove(); }
+window.addEventListener('load', function () { setTimeout(show, 5000); });
+</script>"""
     private const val PLAY_OR_PAUSE = "if (player && player.getPlayerState) player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo()"
 }

@@ -14,3 +14,4 @@ services/tracking/wrangler.commun.toml
 /paquet/
 /capture/
 /essai/
+hs_err_pid*.log

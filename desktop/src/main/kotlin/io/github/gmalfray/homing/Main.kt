@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
@@ -48,6 +50,7 @@ import io.github.gmalfray.homing.ui.TrailerBrowser
 import io.github.gmalfray.homing.ui.TrailerPlayerScreen
 import io.github.gmalfray.homing.ui.WindowFrame
 import io.github.gmalfray.homing.ui.WithFestiveDay
+import io.github.gmalfray.homing.ui.bringToFront
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
@@ -85,6 +88,8 @@ fun main() {
             title = "Homing",
             onPreviewKeyEvent = { event ->
                 if (event.type != KeyEventType.KeyDown) false
+                // Sur Mac, le système garde F11 pour lui : le raccourci habituel y est ctrl cmd F.
+                else if (event.key == Key.F && event.isCtrlPressed && event.isMetaPressed) { frame.toggle(); true }
                 else when (event.key) {
                     Key.F11 -> { frame.toggle(); true }
                     // Échap : d'abord le plein écran, puis ce qui est ouvert, puis l'écran d'avant.
@@ -94,6 +99,13 @@ fun main() {
             },
         ) {
             remember { window.minimumSize = Dimension(420, 480); frame.attach(window) }
+            // Posé par installer.cmd.
+            if (System.getenv("HOMING_ROUVERT") != null) LaunchedEffect(Unit) {
+                // Une fois la fenêtre affichée : mise devant plus tôt, Java ne la saurait pas active et l'accueil attendrait.
+                while (!window.isShowing) delay(50)
+                delay(500)
+                bringToFront(window)
+            }
             CompositionLocalProvider(
                 LocalApp provides app,
                 LocalBackStack provides back,

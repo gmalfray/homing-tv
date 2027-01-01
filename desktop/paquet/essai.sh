@@ -19,19 +19,76 @@ capture_windows() {
     echo "::endgroup::"
 }
 
+# Fonctions de Windows pour les fenêtres : fermer, ou mettre devant. Windows ne laisse passer devant qu'après une touche, ici Alt.
+fenetres_windows='Add-Type -Name F -Namespace W -MemberDefinition @"
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr x);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder t, int n);
+"@
+'
+
+# Réduit la console de la machine et ferme son message sur la mémoire : ils passeraient devant Homing.
+degage_windows() {
+    [ "${RUNNER_OS:-}" != Windows ] || powershell -NoProfile -Command "$fenetres_windows"'
+        (New-Object -ComObject Shell.Application).MinimizeAll()
+        $h = [W.F]::FindWindow([NullString]::Value, "System Properties")
+        if ($h -ne [IntPtr]::Zero) { [void][W.F]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }'
+}
+
+# touches_windows <titre exact de la fenêtre> <touches>
 touches_windows() {
-    powershell -NoProfile -Command '
+    powershell -NoProfile -Command "$fenetres_windows"'
         Add-Type -AssemblyName System.Windows.Forms
-        $w = New-Object -ComObject WScript.Shell
-        [void]$w.AppActivate("Homing")
+        $h = [W.F]::FindWindow([NullString]::Value, "'"$1"'")
+        if ($h -eq [IntPtr]::Zero) { "Fenêtre introuvable : '"$1"'" }
+        # Déjà devant, la fenêtre prendrait Alt pour son menu et perdrait la touche suivante.
+        if ([W.F]::GetForegroundWindow() -ne $h) {
+            [W.F]::keybd_event(0x12, 0, 0, [IntPtr]::Zero)
+            [void][W.F]::SetForegroundWindow($h)
+            [W.F]::keybd_event(0x12, 0, 2, [IntPtr]::Zero)
+        }
         Start-Sleep -Milliseconds 500
+        [System.Windows.Forms.SendKeys]::SendWait("'"$2"'")'
+}
+
+# Envoie les touches à la fenêtre qui a le clavier, sans rien mettre devant. Avec "clic" : après un clic au milieu de l'écran.
+touches_sur_place() {
+    powershell -NoProfile -Command "$fenetres_windows"'
+        Add-Type -AssemblyName System.Windows.Forms
+        if ("'"${2:-}"'") {
+            $z = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+            [void][W.F]::SetCursorPos($z.Width / 2, $z.Height / 2)
+            [W.F]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+            [W.F]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+            Start-Sleep -Seconds 1
+        }
         [System.Windows.Forms.SendKeys]::SendWait("'"$1"'")'
 }
+
+fenetre_devant() {
+    powershell -NoProfile -Command "$fenetres_windows"'
+        $t = New-Object System.Text.StringBuilder 200
+        [void][W.F]::GetWindowText([W.F]::GetForegroundWindow(), $t, 200)
+        "$t"' | tr -d '\r'
+}
+
 # Sans tube : avec pipefail, une commande absente ferait échouer la recherche.
 chromium_tourne() {
     local liste
     if [ "$(uname -s)" = Linux ]; then liste=$(ps -ef); else liste=$(tasklist //fi "IMAGENAME eq jcef_helper.exe"); fi
     [[ "$liste" == *jcef_helper* ]]
+}
+# Le "kill" de Git Bash tue aussi les programmes qu'il croit lancés par Homing, parfois ce script lui-même.
+ferme() {
+    case "$(uname -s)" in
+        Linux|Darwin) kill "$homing" ;;
+        *) taskkill //F //IM Homing.exe >/dev/null; taskkill //F //IM jcef_helper.exe >/dev/null 2>&1 ;;
+    esac
 }
 app="desktop/build/compose/binaries/main/app"
 
@@ -53,18 +110,28 @@ case "$(uname -s)" in
     *) capture_windows fenetre ;;
 esac
 
+if [ "${RUNNER_OS:-}" = Windows ]; then
+    touches_windows Homing '{F11}'
+    sleep 3
+    capture_windows plein-ecran
+    touches_windows Homing '{F11}'
+    sleep 3
+    capture_windows plein-ecran-retour
+fi
+
 cat capture/journal.txt
 if ! kill -0 "$homing" 2>/dev/null; then
     echo "Homing s'est arrêté tout seul." >&2
     exit 1
 fi
-kill "$homing"
+ferme
 # Sans FUSE, l'AppImage lance l'app dans un second programme, qui garderait le verrou de Homing.
 [ "$(uname -s)" = Linux ] && pkill -f appimage_extracted_
 
 # Bande-annonce : Chromium démarre-t-il dans le paquet ? YouTube peut refuser la vidéo à un serveur de GitHub.
 if [ "$(uname -s)" != Darwin ]; then
     sleep 3
+    degage_windows
     export HOMING_BANDE_ANNONCE=Q0Mn9gbujFo
     if [ "$(uname -s)" = Linux ]; then APPIMAGE_EXTRACT_AND_RUN=1 paquet/*.AppImage & else "$app/Homing/Homing.exe" & fi
     homing=$!
@@ -75,12 +142,31 @@ if [ "$(uname -s)" != Darwin ]; then
         echo "La bande-annonce ne s'ouvre pas dans Homing." >&2
         exit 1
     fi
-    kill "$homing"
+    if [ "${RUNNER_OS:-}" = Windows ]; then
+        # Un clic donne le clavier à Chromium : Échap doit quand même sortir du plein écran, puis fermer.
+        touches_windows Homing '{F11}'
+        sleep 2
+        touches_sur_place '' clic
+        capture_windows bande-annonce-plein-ecran
+        touches_sur_place '{ESC}' clic
+        sleep 2
+        capture_windows bande-annonce-retour
+        kill -0 "$homing" 2>/dev/null || { echo "Échap a fermé Homing au lieu de quitter le plein écran." >&2; exit 1; }
+        touches_sur_place '{ESC}' clic
+        sleep 8
+        if kill -0 "$homing" 2>/dev/null; then
+            capture_windows bande-annonce-bloquee
+            echo "Échap ne fait rien pendant la bande-annonce." >&2
+            exit 1
+        fi
+    fi
+    ferme
     sleep 3
 fi
 
 # Installateur Windows : accepte la licence, installe, et garde une capture de chaque écran.
 if [ "${RUNNER_OS:-}" = Windows ]; then
+    degage_windows
     # Sans cette variable, Git Bash prend les options pour des chemins.
     MSYS2_ARG_CONV_EXCL='*' msiexec /i "$(cygpath -aw paquet/*.msi)" '/l*v' "$(cygpath -aw capture)\\installation.txt" &
     sleep 8
@@ -89,8 +175,8 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
         echo "L'installateur ne s'est pas ouvert, voir la capture." >&2
         exit 1
     fi
-    touches_windows '%a'
-    touches_windows '{ENTER}'
+    touches_windows 'Installation de Homing' '%a'
+    touches_windows 'Installation de Homing' '{ENTER}'
     sleep 1
     capture_windows installateur-2-en-cours
     for _ in $(seq 30); do
@@ -103,14 +189,16 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
         echo "L'installateur n'a rien installé, voir les captures." >&2
         exit 1
     fi
-    touches_windows '{ENTER}'
+    touches_windows 'Installation de Homing' '{ENTER}'
 
     # Mise à jour comme depuis l'app : même script, version suivante, dossier avec espace et accents.
     GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER + 1)) ./gradlew :desktop:packageMsi || exit 1
-    maj="$(mktemp -d)/été à jour"
-    mkdir "$maj"
+    # À l'endroit où Homing la télécharge : l'installation ne doit pas effacer ce dossier sous ses propres pieds.
+    maj="$LOCALAPPDATA/gmalfray/Homing/cache/été à jour"
+    mkdir -p "$maj"
     cp desktop/build/compose/binaries/main/msi/*.msi "$maj/homing-suivante.msi"
     sed 's/\r*$/\r/' desktop/src/main/resources/installer.cmd > "$maj/installer.cmd"
+    degage_windows
     "$LOCALAPPDATA/Homing/Homing.exe" &
     sleep 10
     pid=$(powershell -NoProfile -Command '(Get-Process Homing | Select-Object -Last 1).Id' | tr -d '\r')
@@ -130,6 +218,9 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
     done
     sleep 8
     capture_windows mise-a-jour
+    echo "Fenêtre devant après la mise à jour : $(fenetre_devant)"
     echo "Après la mise à jour : $etat (voulu : $voulue True)"
-    [ "$etat" = "$voulue True" ]
+    [ "$etat" = "$voulue True" ] || exit 1
 fi
+
+if [ "$(uname -s)" = Darwin ]; then desktop/paquet/essai-mac.sh; fi

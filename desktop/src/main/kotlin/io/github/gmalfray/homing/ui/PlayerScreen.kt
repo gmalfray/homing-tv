@@ -334,7 +334,8 @@ private fun Playback(
             video.close()
         }
     }
-    LaunchedEffect(Unit) { surface.requestWhenReady() }
+    // Aussi quand « Audio et sous-titres » se ferme, quelle que soit la façon : le clavier revient à la vidéo.
+    LaunchedEffect(showTracks) { if (!showTracks) surface.requestWhenReady() }
 
     // Fin et pannes, dites par l'état du lecteur.
     LaunchedEffect(state.mediaStatus) {
@@ -583,7 +584,7 @@ private fun Playback(
                 },
                 subtitleDelayMs = subtitleDelayMs,
                 onSubtitleDelay = { subtitleDelayMs = it.coerceIn(-SUBTITLE_MAX_MS, SUBTITLE_MAX_MS); video.subtitleDelay(subtitleDelayMs) },
-                onClose = { showTracks = false; touch(); surface.requestFocus() },
+                onClose = { showTracks = false; touch() },
             )
         }
 
