@@ -22,6 +22,7 @@ import io.github.gmalfray.homing.data.search.SearchHistoryStore
 import io.github.gmalfray.homing.data.search.TitleSearch
 import io.github.gmalfray.homing.data.tmdb.BrandCache
 import io.github.gmalfray.homing.data.tmdb.BrandLink
+import io.github.gmalfray.homing.data.tmdb.BlurryTrailers
 import io.github.gmalfray.homing.data.tmdb.Trailer
 import io.github.gmalfray.homing.data.tmdb.MediaKind
 import io.github.gmalfray.homing.data.tmdb.TitleLogo
@@ -165,7 +166,7 @@ class HomingCore(
     val plex by lazy { PlexClient(http) { settings.current() } }
     val indexer by lazy { TorznabClient(http) }
     val deluge by lazy { DelugeClient(http) { settings.current() } }
-    val tmdb by lazy { TmdbClient(http, youtube = YoutubeTrailers(http)) { settings.current() } }
+    val tmdb by lazy { TmdbClient(http, youtube = YoutubeTrailers(http), blurry = BlurryTrailers(File(files, "blurry_trailers.txt"))) { settings.current() } }
     val recentFeed by lazy { RecentFeed(indexer, tmdb, java.io.File(files, "recent_feed.json")) { settings.current() } }
     val availability by lazy { io.github.gmalfray.homing.data.indexer.Availability(indexer, java.io.File(files, "availability.json")) }
     val translator by lazy { Translator(http) }

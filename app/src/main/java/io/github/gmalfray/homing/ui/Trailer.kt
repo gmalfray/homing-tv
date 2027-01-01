@@ -15,6 +15,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,24 +23,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import io.github.gmalfray.homing.data.reported
+import kotlinx.coroutines.launch
 
 /**
  * Lecteur de bande-annonce plein écran. On embarque le lecteur YouTube officiel dans une WebView
  * servie depuis une vraie origine https (WebViewAssetLoader) : le player gère lui-même la lecture,
- * et la vidéo ne quitte jamais Homing.
+ * et la vidéo ne quitte jamais Homing. [onBlurry] rend la vidéo à jouer à la place d'une floue, ou null.
  */
 @Composable
-fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit) {
+fun TrailerPlayerScreen(videoKey: String, onBack: () -> Unit, onBlurry: suspend (String) -> String? = { null }) {
     BackHandler(onBack = onBack)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        TrailerWebView(videoKey, onGone = onBack)
+        TrailerWebView(videoKey, onBlurry, onGone = onBack)
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun TrailerWebView(videoKey: String, onGone: () -> Unit) {
+private fun TrailerWebView(videoKey: String, onBlurry: suspend (String) -> String?, onGone: () -> Unit) {
     val currentOnGone by rememberUpdatedState(onGone)
+    val currentOnBlurry by rememberUpdatedState(onBlurry)
+    val scope = rememberCoroutineScope()
     var webRef by remember { mutableStateOf<WebView?>(null) }
 
     AndroidView(
@@ -71,7 +76,15 @@ private fun TrailerWebView(videoKey: String, onGone: () -> Unit) {
                         return true
                     }
                 }
-                webChromeClient = android.webkit.WebChromeClient()
+                webChromeClient = object : android.webkit.WebChromeClient() {
+                    override fun onReceivedTitle(view: WebView, title: String?) {
+                        val blurry = title?.takeIf { it.startsWith("blurry:") }?.removePrefix("blurry:") ?: return
+                        scope.launch {
+                            val better = runCatching { currentOnBlurry(blurry) }.reported("Bande-annonce floue").getOrNull()
+                            webRef?.evaluateJavascript(if (better == null) "keepTrailer();" else "playInstead('$better');", null)
+                        }
+                    }
+                }
                 isFocusable = true
                 isFocusableInTouchMode = true
                 loadUrl("https://appassets.androidplatform.net/assets/trailer.html?v=$videoKey")

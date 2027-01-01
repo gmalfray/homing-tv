@@ -40,14 +40,15 @@ class YoutubeTrailers(private val http: OkHttpClient, private val baseUrl: Strin
     /**
      * [series] : le titre est une série, et les films du même nom ne comptent pas.
      * [hdOnly] : une vraie bande-annonce en HD ou rien, quand on a déjà de quoi se passer d'elle.
+     * [blurry] : vidéos dont le lecteur a vu qu'elles ne sont pas en HD.
      *
      * YouTube ne dit la définition d'une vidéo que par son filtre « HD ». On cherche donc avec lui, et sans lui
      * seulement s'il ne donne rien et qu'on n'a rien d'autre.
      */
-    suspend fun find(title: String, year: Int?, series: Boolean = false, hdOnly: Boolean = false): YoutubeVideo? {
+    suspend fun find(title: String, year: Int?, series: Boolean = false, hdOnly: Boolean = false, blurry: Set<String> = emptySet()): YoutubeVideo? {
         val query = listOfNotNull(title, year?.toString(), "bande annonce VF").joinToString(" ")
         val hd = rankFrenchTrailers(search(query, hd = true), title, year, series)
-            .filterNot { it.isTeaser || plainWords(it.channel) in FAKE_HD }.take(MAX_CHECKED)
+            .filterNot { it.isTeaser || it.id in blurry || plainWords(it.channel) in FAKE_HD }.take(MAX_CHECKED)
         hd.firstOrNull { isEmbeddable(it.id) }?.let { return it }
         if (hdOnly) return null
         return rankFrenchTrailers(search(query, hd = false), title, year, series)
@@ -207,9 +208,10 @@ private val SUBTITLED = Regex("\\b(vost\\w*|vo|v o|stfr|sous titr\\w*|subtitle\\
 private val NOT_A_TRAILER = Regex("\\b(reactions?|review|critique|avis|analyse|explications?|parodie|fan ?made|concept|gameplay|jeu video|making of)\\b")
 private val YEAR = Regex("\\b(19|20)\\d{2}\\b")
 private val NUMBER = Regex("\\b\\d{1,2}\\b")
-/** Numéros qui ne désignent pas une suite : « bande annonce 2 », « saison 3 », « 25 décembre »… */
+/** Numéros qui ne désignent pas une suite : « bande annonce 2 », « saison 3 », « 25 décembre », « 15.07.26 »… */
 private val NUMBERED_LABEL = Regex(
     "\\b(annonce|trailer|teaser|vf|saison|season|no|n)( officielle?)? \\d{1,2}\\b|" +
         "\\b\\d{1,2} (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\\b|" +
+        "\\b\\d{1,2} \\d{1,2} (20)?\\d{2}\\b|" +
         "\\b4 ?k\\b",
 )
